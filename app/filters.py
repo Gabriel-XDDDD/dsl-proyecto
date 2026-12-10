@@ -15,13 +15,13 @@ def currency(value, code="PEN"):
     return f"{symbol} {amount:,.2f}"
 
 
-def percent_delta(value):
+def percent_delta(value, show_sign=True):
     """Format a variation and keep its sign for business reports."""
     try:
         delta = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError):
         return "—"
-    sign = "+" if delta > 0 else ""
+    sign = "+" if show_sign and delta > 0 else ""
     return f"{sign}{delta:.1f}%"
 
 

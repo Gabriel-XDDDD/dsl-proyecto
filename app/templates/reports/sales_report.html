@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "macros/report_components.html" import corporate_header, corporate_signature, protected_section, report_toolbar, summary_card %}
+
+{% block title %}{{ report.title }}{% endblock %}
+
+{% block content %}
+  {% if not pdf_mode %}{{ report_toolbar(report_id, current_role) }}{% endif %}
+  {{ corporate_header(report) }}
+
+  <section class="summary-grid" aria-label="Indicadores comerciales">
+    {{ summary_card("Ventas totales", report.summary.total_sales|currency(report.currency), report.summary.sales_delta) }}
+    {{ summary_card("Pedidos", report.summary.orders|number_abbrev, report.summary.orders_delta) }}
+    {{ summary_card("Ticket promedio", report.summary.average_ticket|currency(report.currency), report.summary.ticket_delta) }}
+  </section>
+
+  <section class="report-section">
+    <div class="section-heading">
+      <div><p class="eyebrow">Rendimiento comercial</p><h2>Ventas por canal</h2></div>
+      <span>{{ report.channels|length }} canales</span>
+    </div>
+    <table class="sales-table">
+      <colgroup><col class="channel-column"><col><col><col><col></colgroup>
+      <thead><tr><th>Canal</th><th class="numeric">Venta real</th><th class="numeric">Meta</th><th class="numeric">Variación</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for channel in report.channels %}
+          <tr>
+            <td><strong>{{ channel.name }}</strong><small>{{ channel.orders|number_abbrev }} pedidos</small></td>
+            <td class="numeric">{{ channel.sales|currency(report.currency) }}</td>
+            <td class="numeric">{{ channel.target|currency(report.currency) }}</td>
+            <td class="numeric">{{ channel.delta|percent_delta }}</td>
+            <td>{{ channel.status|status_badge }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% call protected_section(current_role, ["admin", "manager"]) %}
+    <section class="report-section observations" data-section="sales-analysis">
+      <p class="eyebrow">Análisis comercial</p><h2>Conclusiones de ventas</h2><p>{{ report.observations }}</p>
+    </section>
+  {% endcall %}
+  {{ corporate_signature(report.company) }}
+{% endblock %}

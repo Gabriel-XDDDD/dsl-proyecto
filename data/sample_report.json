@@ -1,6 +1,8 @@
 {
   "template": "reports/monthly_report.html",
   "title": "Reporte financiero mensual",
+  "category": "Finanzas",
+  "description": "Ingresos, gastos, resultados y desempeño de las unidades de negocio.",
   "currency": "PEN",
   "company": {
     "name": "Andes Operaciones",

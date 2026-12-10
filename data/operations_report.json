@@ -1,0 +1,18 @@
+{
+  "template": "reports/operations_report.html",
+  "title": "Reporte mensual de operaciones",
+  "category": "Operaciones",
+  "description": "Volumen procesado, nivel de servicio, cumplimiento e incidentes operativos.",
+  "currency": "PEN",
+  "company": {"name": "Andes Operaciones", "area": "Gerencia de Operaciones"},
+  "period": {"start": "2026-11-01", "end": "2026-11-30"},
+  "summary": {"completed_orders": 48720, "completion_delta": 9.8, "service_level": 96.4, "service_delta": 2.2, "incidents": 14},
+  "processes": [
+    {"name": "Recepción y almacenamiento", "owner": "Equipo de almacén", "volume": 16200, "compliance": 98.2, "status": "ok"},
+    {"name": "Preparación de pedidos", "owner": "Equipo de picking", "volume": 15140, "compliance": 96.8, "status": "ok"},
+    {"name": "Despacho y distribución", "owner": "Equipo de transporte", "volume": 12480, "compliance": 92.1, "status": "warning"},
+    {"name": "Devoluciones", "owner": "Servicio posventa", "volume": 4900, "compliance": 84.7, "status": "critical"}
+  ],
+  "total_cost": 238950.75,
+  "observations": "El nivel de servicio general se mantiene dentro del objetivo. Se priorizará la reducción del tiempo de atención de devoluciones y el cumplimiento de despachos."
+}

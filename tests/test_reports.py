@@ -1,6 +1,7 @@
 from io import BytesIO
 
 from pypdf import PdfReader
+import pytest
 
 from app import create_app
 
@@ -151,4 +152,50 @@ def test_unknown_role_is_rejected():
         response = client.get("/reports/sample_report?role=unknown")
 
     assert response.status_code == 400
+
+
+def test_report_catalog_lists_all_available_templates():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Reporte financiero mensual" in response.text
+    assert "Reporte mensual de ventas" in response.text
+    assert "Reporte mensual de operaciones" in response.text
+    assert "3 plantillas" in response.text
+
+
+@pytest.mark.parametrize(
+    ("report_id", "expected_title", "expected_detail"),
+    [
+        ("sample_report", "Reporte financiero mensual", "Resultados por unidad"),
+        ("sales_report", "Reporte mensual de ventas", "Ventas por canal"),
+        ("operations_report", "Reporte mensual de operaciones", "Resultados por proceso"),
+    ],
+)
+def test_business_report_templates_render(report_id, expected_title, expected_detail):
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get(f"/reports/{report_id}?role=admin")
+
+    assert response.status_code == 200
+    assert expected_title in response.text
+    assert expected_detail in response.text
+    assert "Andes Operaciones" in response.text
+    assert "Documento generado automáticamente" in response.text
+
+
+@pytest.mark.parametrize("report_id", ["sample_report", "sales_report", "operations_report"])
+def test_each_business_report_generates_one_page_pdf(report_id):
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get(f"/reports/{report_id}.pdf?role=admin")
+
+    assert response.status_code == 200
+    assert response.data.startswith(b"%PDF")
+    assert len(PdfReader(BytesIO(response.data)).pages) == 1
 

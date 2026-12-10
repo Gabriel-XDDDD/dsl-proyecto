@@ -10,7 +10,8 @@
   },
   "period": {
     "start": "2026-11-01",
-    "end": "2026-11-30"
+    "end": "2026-11-30",
+    "type": "monthly"
   },
   "summary": {
     "revenue": 485320.75,
@@ -50,6 +51,8 @@
       "status": "critical"
     }
   ],
-  "observations": "Los ingresos mantienen una tendencia positiva. El canal digital requiere revisión por la caída frente al periodo anterior, mientras que Lima Centro supera el objetivo mensual."
+  "observations": "Los ingresos mantienen una tendencia positiva. El canal digital requiere revisión por la caída frente al periodo anterior, mientras que Lima Centro supera el objetivo mensual.",
+  "executive_summary": "El mes cerró con una evolución favorable, impulsada por las unidades de Lima. El canal digital necesita un plan de recuperación.",
+  "conclusions": "Mantener el control del gasto y aprobar el plan de recuperación del canal digital antes del cierre del próximo periodo.",
+  "signature": {"name": "Gerencia de Planeamiento y Finanzas", "position": "Responsable del reporte"}
 }
-

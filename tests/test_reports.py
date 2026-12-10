@@ -1,4 +1,5 @@
 from io import BytesIO
+import re
 
 from pypdf import PdfReader
 import pytest
@@ -10,7 +11,7 @@ def test_preview_renders_report():
     app = create_app({"TESTING": True})
 
     with app.test_client() as client:
-        response = client.get("/reports/sample_report")
+        response = client.get("/reports/sample_report?role=admin")
 
     assert response.status_code == 200
     assert "Reporte financiero mensual" in response.text
@@ -59,7 +60,7 @@ def test_live_preview_renders_edited_source():
     with app.test_client() as client:
         response = client.post(
             "/api/reports/sample_report/preview",
-            json={"template": source},
+            json={"template": source, "role": "admin"},
         )
 
     assert response.status_code == 200
@@ -103,46 +104,59 @@ def test_editor_saves_valid_template_atomically(tmp_path):
     with app.test_client() as client:
         response = client.put(
             "/api/reports/editable/template",
-            json={"template": updated_source},
+            json={"template": updated_source, "role": "admin"},
         )
 
     assert response.status_code == 200
     assert template_path.read_text(encoding="utf-8") == updated_source
 
 
-def test_admin_can_view_every_protected_section():
+@pytest.mark.parametrize(
+    ("role", "visible"),
+    [
+        ("admin", {"executive", "indicators", "results", "observations", "conclusions"}),
+        ("analyst", {"executive", "indicators", "results", "observations"}),
+        ("consulta", {"executive"}),
+        (None, {"executive"}),
+    ],
+)
+def test_sections_visible_by_role(role, visible):
+    app = create_app({"TESTING": True})
+    query = f"?role={role}" if role else ""
+
+    with app.test_client() as client:
+        response = client.get(f"/reports/sample_report{query}")
+
+    assert response.status_code == 200
+    assert set(re.findall(r'data-section="([^"]+)"', response.text)) == visible
+    assert ("S/ 485,320.75" in response.text) == ("indicators" in visible)
+
+
+@pytest.mark.parametrize("role", ["analyst", "consulta"])
+def test_editor_preview_cannot_read_restricted_data(role):
     app = create_app({"TESTING": True})
 
     with app.test_client() as client:
-        response = client.get("/reports/sample_report?role=admin")
+        response = client.post(
+            "/api/reports/sample_report/preview",
+            json={"template": "[{{ report.conclusions }}]", "role": role},
+        )
 
-    assert response.status_code == 200
-    assert 'data-section="financial-summary"' in response.text
-    assert 'data-section="management-observations"' in response.text
+    assert response.json["html"] == "[]"
 
 
-def test_manager_cannot_view_admin_only_observations():
+@pytest.mark.parametrize("role", ["analyst", "consulta", None])
+def test_only_admin_can_save_templates(role):
     app = create_app({"TESTING": True})
+    payload = {"template": "<h1>x</h1>"}
+    if role:
+        payload["role"] = role
 
     with app.test_client() as client:
-        response = client.get("/reports/sample_report?role=manager")
+        response = client.put("/api/reports/sample_report/template", json=payload)
 
-    assert response.status_code == 200
-    assert 'data-section="financial-summary"' in response.text
-    assert 'data-section="management-observations"' not in response.text
-    assert "Resultados por unidad" in response.text
-
-
-def test_analyst_only_views_operational_section():
-    app = create_app({"TESTING": True})
-
-    with app.test_client() as client:
-        response = client.get("/reports/sample_report?role=analyst")
-
-    assert response.status_code == 200
-    assert 'data-section="financial-summary"' not in response.text
-    assert 'data-section="management-observations"' not in response.text
-    assert "Resultados por unidad" in response.text
+    assert response.status_code == 403
+    assert "error" in response.json
 
 
 def test_unknown_role_is_rejected():
@@ -164,7 +178,7 @@ def test_report_catalog_lists_all_available_templates():
     assert "Reporte financiero mensual" in response.text
     assert "Reporte mensual de ventas" in response.text
     assert "Reporte mensual de operaciones" in response.text
-    assert "3 plantillas" in response.text
+    assert "4 plantillas" in response.text
 
 
 @pytest.mark.parametrize(
@@ -189,7 +203,7 @@ def test_business_report_templates_render(report_id, expected_title, expected_de
 
 
 @pytest.mark.parametrize("report_id", ["sample_report", "sales_report", "operations_report"])
-def test_each_business_report_generates_one_page_pdf(report_id):
+def test_each_business_report_generates_a_short_pdf(report_id):
     app = create_app({"TESTING": True})
 
     with app.test_client() as client:
@@ -197,5 +211,5 @@ def test_each_business_report_generates_one_page_pdf(report_id):
 
     assert response.status_code == 200
     assert response.data.startswith(b"%PDF")
-    assert len(PdfReader(BytesIO(response.data)).pages) == 1
+    assert 1 <= len(PdfReader(BytesIO(response.data)).pages) <= 2
 

@@ -12,20 +12,29 @@ from flask import (
     render_template,
     request,
 )
-from jinja2 import TemplateError
-from weasyprint import CSS, HTML
 
-from .permissions import ROLE_LABELS
+from .permissions import DEFAULT_ROLE, ROLE_LABELS, UserContext
+from .services.pdf_service import PdfGenerationError, html_to_pdf
+from .services.report_renderer import (
+    DEFAULT_TEMPLATE,
+    ReportDataError,
+    ReportRenderError,
+)
 
 
 reports_bp = Blueprint("reports", __name__)
 
 
 def selected_role(payload=None):
-    role = (payload or {}).get("role") or request.args.get("role", "admin")
-    if role not in ROLE_LABELS:
+    """Role requested for the demo; a real login must replace this source."""
+    role = (payload or {}).get("role") or request.args.get("role", DEFAULT_ROLE)
+    if not isinstance(role, str) or role not in ROLE_LABELS:
         abort(400, description="El rol indicado no es válido.")
     return role
+
+
+def renderer():
+    return current_app.extensions["report_renderer"]
 
 
 def load_report(report_id):
@@ -35,26 +44,30 @@ def load_report(report_id):
     if report_path.parent != data_dir or not report_path.is_file():
         abort(404)
 
-    with report_path.open(encoding="utf-8") as report_file:
-        return json.load(report_file)
+    try:
+        with report_path.open(encoding="utf-8") as report_file:
+            report = json.load(report_file)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        abort(422, description="El archivo de datos no es un JSON válido.")
+    if not isinstance(report, dict):
+        abort(422, description="Los datos del reporte deben ser un objeto JSON.")
+    return report
 
 
-def render_report(report_id, *, pdf_mode=False):
+def render_report(report_id):
     report = load_report(report_id)
-    current_role = selected_role()
-    template_name = report.get("template", "reports/monthly_report.html")
-    return render_template(
-        template_name,
-        report=report,
-        report_id=report_id,
-        current_role=current_role,
-        pdf_mode=pdf_mode,
-    )
+    try:
+        return renderer().render(
+            report, UserContext(selected_role()), report_id=report_id
+        )
+    except (ReportDataError, ReportRenderError) as error:
+        current_app.logger.warning("No se pudo renderizar %s: %s", report_id, error)
+        abort(422, description="No se pudo renderizar el reporte.")
 
 
 def editable_template_path(report):
     templates_dir = Path(current_app.config["REPORT_TEMPLATE_DIR"]).resolve()
-    template_name = report.get("template", "reports/monthly_report.html")
+    template_name = report.get("template", DEFAULT_TEMPLATE)
     template_path = (templates_dir / template_name).resolve()
 
     if (
@@ -77,12 +90,8 @@ def template_source_from_request(payload=None):
 
 
 def render_template_source(source, report, report_id, current_role):
-    template = current_app.jinja_env.from_string(source)
-    return template.render(
-        report=report,
-        report_id=report_id,
-        current_role=current_role,
-        pdf_mode=False,
+    return renderer().render_source(
+        source, report, UserContext(current_role), report_id=report_id
     )
 
 
@@ -91,8 +100,14 @@ def index():
     data_dir = Path(current_app.config["REPORT_DATA_DIR"]).resolve()
     reports = []
     for report_path in sorted(data_dir.glob("*.json")):
-        with report_path.open(encoding="utf-8") as report_file:
-            report = json.load(report_file)
+        try:
+            with report_path.open(encoding="utf-8") as report_file:
+                report = json.load(report_file)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            current_app.logger.warning("JSON inválido: %s", report_path.name)
+            continue
+        if not isinstance(report, dict):
+            continue
         reports.append(
             {
                 "id": report_path.stem,
@@ -113,11 +128,12 @@ def preview_report(report_id):
 
 @reports_bp.get("/reports/<report_id>.pdf")
 def download_report(report_id):
-    html = render_report(report_id, pdf_mode=True)
-    stylesheet = Path(current_app.root_path) / "static" / "css" / "report.css"
-    pdf = HTML(string=html, base_url=current_app.root_path).write_pdf(
-        stylesheets=[CSS(filename=stylesheet)]
-    )
+    html = render_report(report_id)
+    try:
+        pdf = html_to_pdf(html, current_app.static_folder)
+    except PdfGenerationError as error:
+        current_app.logger.error("%s", error)
+        abort(503, description="No se pudo generar el PDF en este servidor.")
     return Response(
         pdf,
         mimetype="application/pdf",
@@ -150,7 +166,7 @@ def preview_template_source(report_id):
     current_role = selected_role(payload)
     try:
         html = render_template_source(source, report, report_id, current_role)
-    except TemplateError as error:
+    except ReportRenderError as error:
         return jsonify(error=str(error)), 422
     return jsonify(html=html)
 
@@ -162,10 +178,12 @@ def save_report_template(report_id):
     payload = request.get_json(silent=True) or {}
     source = template_source_from_request(payload)
     current_role = selected_role(payload)
+    if current_role != "admin":
+        return jsonify(error="Solo el administrador puede guardar plantillas."), 403
 
     try:
         render_template_source(source, report, report_id, current_role)
-    except TemplateError as error:
+    except ReportRenderError as error:
         return jsonify(error=str(error)), 422
 
     with tempfile.NamedTemporaryFile(

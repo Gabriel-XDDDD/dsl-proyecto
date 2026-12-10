@@ -1,0 +1,4 @@
+{% from "macros/report_components.html" import text_section %}
+{% if can_view_section(current_role, "executive") and report.executive_summary %}
+  {{ text_section("executive", "Visión general", "Resumen ejecutivo", report.executive_summary) }}
+{% endif %}

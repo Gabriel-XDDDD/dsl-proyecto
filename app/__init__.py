@@ -2,9 +2,8 @@ from pathlib import Path
 
 from flask import Flask
 
-from .filters import register_filters
-from .permissions import register_permissions
 from .routes import reports_bp
+from .services.report_renderer import ReportRenderer
 
 
 def create_app(test_config=None):
@@ -19,8 +18,11 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
 
-    register_filters(app)
-    register_permissions(app)
+    # La carpeta configurada tiene prioridad; los parciales y macros de la
+    # aplicación quedan como respaldo.
+    app.extensions["report_renderer"] = ReportRenderer(
+        [app.config["REPORT_TEMPLATE_DIR"], Path(app.root_path) / "templates"]
+    )
     app.register_blueprint(reports_bp)
     return app
 

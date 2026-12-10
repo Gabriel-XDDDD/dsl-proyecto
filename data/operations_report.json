@@ -5,7 +5,7 @@
   "description": "Volumen procesado, nivel de servicio, cumplimiento e incidentes operativos.",
   "currency": "PEN",
   "company": {"name": "Andes Operaciones", "area": "Gerencia de Operaciones"},
-  "period": {"start": "2026-11-01", "end": "2026-11-30"},
+  "period": {"start": "2026-11-01", "end": "2026-11-30", "type": "monthly"},
   "summary": {"completed_orders": 48720, "completion_delta": 9.8, "service_level": 96.4, "service_delta": 2.2, "incidents": 14},
   "processes": [
     {"name": "Recepción y almacenamiento", "owner": "Equipo de almacén", "volume": 16200, "compliance": 98.2, "status": "ok"},
@@ -14,5 +14,8 @@
     {"name": "Devoluciones", "owner": "Servicio posventa", "volume": 4900, "compliance": 84.7, "status": "critical"}
   ],
   "total_cost": 238950.75,
-  "observations": "El nivel de servicio general se mantiene dentro del objetivo. Se priorizará la reducción del tiempo de atención de devoluciones y el cumplimiento de despachos."
+  "observations": "El nivel de servicio general se mantiene dentro del objetivo. Se priorizará la reducción del tiempo de atención de devoluciones y el cumplimiento de despachos.",
+  "executive_summary": "La operación se mantuvo estable. Devoluciones es el proceso que requiere mayor atención.",
+  "conclusions": "Asignar un responsable al plan de mejora de devoluciones y revisar su avance cada semana.",
+  "signature": {"name": "Gerencia de Operaciones", "position": "Responsable del reporte"}
 }

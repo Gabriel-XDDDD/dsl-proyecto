@@ -1,0 +1,11 @@
+{% from "macros/report_components.html" import protected_section, text_section %}
+{% if report.observations %}
+  {% call protected_section(current_role, "observations") %}
+    {{ text_section("observations", "Seguimiento", "Observaciones", report.observations) }}
+  {% endcall %}
+{% endif %}
+{% if report.conclusions %}
+  {% call protected_section(current_role, "conclusions") %}
+    {{ text_section("conclusions", "Conclusión reservada", "Conclusiones", report.conclusions) }}
+  {% endcall %}
+{% endif %}

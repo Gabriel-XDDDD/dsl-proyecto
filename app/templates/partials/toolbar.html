@@ -1,0 +1,17 @@
+{# Controles de pantalla: print.css los oculta en el PDF. #}
+{% if report_id %}
+  <nav class="report-actions" aria-label="Acciones del reporte">
+    <a href="{{ url_for('reports.index') }}">Todos los reportes</a>
+    <span class="active-role">Vista: {{ role_labels[current_role] }}</span>
+    {# Selector de demostración; se retirará cuando exista inicio de sesión. #}
+    <span class="role-switch">
+      Ver como:
+      {% for role, label in role_labels.items() %}
+        <a href="{{ url_for('reports.preview_report', report_id=report_id, role=role) }}"
+           {% if role == current_role %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </span>
+    <a class="button" href="{{ url_for('reports.edit_report_template', report_id=report_id, role=current_role) }}">Editar plantilla</a>
+    <a class="button" href="{{ url_for('reports.download_report', report_id=report_id, role=current_role) }}">Descargar PDF</a>
+  </nav>
+{% endif %}

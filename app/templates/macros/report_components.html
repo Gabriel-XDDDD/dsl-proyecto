@@ -1,0 +1,20 @@
+{% macro summary_card(label, value, delta=None) %}
+  <article class="summary-card">
+    <p class="summary-card__label">{{ label }}</p>
+    <p class="summary-card__value">{{ value }}</p>
+    {% if delta is not none %}
+      <p class="summary-card__delta {{ 'positive' if delta >= 0 else 'negative' }}">
+        {{ delta|percent_delta }} frente al periodo anterior
+      </p>
+    {% endif %}
+  </article>
+{% endmacro %}
+
+{% macro corporate_signature(company) %}
+  <footer class="signature">
+    <strong>{{ company.name }}</strong>
+    <span>{{ company.area }}</span>
+    <span>Documento generado automáticamente</span>
+  </footer>
+{% endmacro %}
+

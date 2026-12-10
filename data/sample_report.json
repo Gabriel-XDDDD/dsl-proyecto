@@ -1,0 +1,53 @@
+{
+  "template": "reports/monthly_report.html",
+  "title": "Reporte financiero mensual",
+  "currency": "PEN",
+  "company": {
+    "name": "Andes Operaciones",
+    "area": "Planeamiento y Finanzas"
+  },
+  "period": {
+    "start": "2026-11-01",
+    "end": "2026-11-30"
+  },
+  "summary": {
+    "revenue": 485320.75,
+    "revenue_delta": 8.4,
+    "expenses": 312760.4,
+    "expenses_delta": -2.1,
+    "profit": 172560.35,
+    "profit_delta": 14.9
+  },
+  "units": [
+    {
+      "name": "Lima Centro",
+      "revenue": 195450.2,
+      "delta": 12.4,
+      "transactions": 18420,
+      "status": "ok"
+    },
+    {
+      "name": "Lima Norte",
+      "revenue": 143210.55,
+      "delta": 5.7,
+      "transactions": 12780,
+      "status": "ok"
+    },
+    {
+      "name": "Región Sur",
+      "revenue": 89620.0,
+      "delta": -1.8,
+      "transactions": 8140,
+      "status": "warning"
+    },
+    {
+      "name": "Canal digital",
+      "revenue": 57040.0,
+      "delta": -8.2,
+      "transactions": 4560,
+      "status": "critical"
+    }
+  ],
+  "observations": "Los ingresos mantienen una tendencia positiva. El canal digital requiere revisión por la caída frente al periodo anterior, mientras que Lima Centro supera el objetivo mensual."
+}
+

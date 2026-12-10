@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "macros/report_components.html" import summary_card, corporate_signature %}
+
+{% block title %}{{ report.title }}{% endblock %}
+
+{% block content %}
+  <header class="report-header">
+    <div>
+      <p class="eyebrow">{{ report.company.area }}</p>
+      <h1>{{ report.title }}</h1>
+      <p class="period">{{ report.period.start|date_period(report.period.end) }}</p>
+    </div>
+    <div class="company-name">{{ report.company.name }}</div>
+  </header>
+
+  <section class="summary-grid" aria-label="Indicadores principales">
+    {{ summary_card("Ingresos", report.summary.revenue|currency(report.currency), report.summary.revenue_delta) }}
+    {{ summary_card("Gastos", report.summary.expenses|currency(report.currency), report.summary.expenses_delta) }}
+    {{ summary_card("Resultado", report.summary.profit|currency(report.currency), report.summary.profit_delta) }}
+  </section>
+
+  <section class="report-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Detalle operativo</p>
+        <h2>Resultados por unidad</h2>
+      </div>
+      <span>{{ report.units|length }} unidades</span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Unidad</th>
+          <th class="numeric">Ingresos</th>
+          <th class="numeric">Variación</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for unit in report.units %}
+          <tr>
+            <td>
+              <strong>{{ unit.name }}</strong>
+              <small>{{ unit.transactions|number_abbrev }} operaciones</small>
+            </td>
+            <td class="numeric">{{ unit.revenue|currency(report.currency) }}</td>
+            <td class="numeric">{{ unit.delta|percent_delta }}</td>
+            <td>{{ unit.status|status_badge }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="report-section observations">
+    <p class="eyebrow">Conclusión</p>
+    <h2>Observaciones del periodo</h2>
+    <p>{{ report.observations }}</p>
+  </section>
+
+  {{ corporate_signature(report.company) }}
+{% endblock %}
+

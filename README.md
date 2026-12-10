@@ -1,0 +1,33 @@
+# JINJA-RPT
+
+Generador de reportes empresariales en HTML y PDF construido con Flask, Jinja2 y WeasyPrint.
+
+## Instalación
+
+En macOS, WeasyPrint requiere primero Pango:
+
+```bash
+brew install pango
+```
+
+Luego instalar las dependencias de Python:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Ejecución
+
+```bash
+python run.py
+```
+
+Abrir `http://127.0.0.1:5000/reports/sample_report` para la vista HTML o `http://127.0.0.1:5000/reports/sample_report.pdf` para descargar el PDF.
+
+## Pruebas
+
+```bash
+pytest
+```

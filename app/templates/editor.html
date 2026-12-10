@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Editor · {{ report.title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/editor.css') }}">
+  </head>
+  <body data-report-id="{{ report_id }}">
+    <header class="editor-header">
+      <div>
+        <span>JINJA-RPT</span>
+        <h1>Editor de plantilla</h1>
+      </div>
+      <div class="editor-actions">
+        <a href="{{ url_for('reports.preview_report', report_id=report_id) }}">Ver reporte</a>
+        <button id="save-button" type="button">Guardar cambios</button>
+      </div>
+    </header>
+
+    <main class="editor-layout">
+      <section class="editor-panel" aria-labelledby="code-title">
+        <div class="panel-heading">
+          <div>
+            <span>Plantilla Jinja2</span>
+            <h2 id="code-title">{{ report.template }}</h2>
+          </div>
+          <span id="editor-status" class="status">Lista</span>
+        </div>
+        <textarea id="template-editor" spellcheck="false" aria-label="Código de la plantilla">{{ template_source }}</textarea>
+      </section>
+
+      <section class="preview-panel" aria-labelledby="preview-title">
+        <div class="panel-heading">
+          <div>
+            <span>Dataset de muestra</span>
+            <h2 id="preview-title">Vista previa en tiempo real</h2>
+          </div>
+          <span id="preview-status" class="status status--success">Actualizada</span>
+        </div>
+        <div id="preview-error" class="preview-error" hidden></div>
+        <iframe id="report-preview" title="Vista previa del reporte"></iframe>
+      </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+  </body>
+</html>

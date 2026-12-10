@@ -17,8 +17,17 @@ from flask import (
 from jinja2 import TemplateError
 from weasyprint import CSS, HTML
 
+from .permissions import ROLE_LABELS
+
 
 reports_bp = Blueprint("reports", __name__)
+
+
+def selected_role(payload=None):
+    role = (payload or {}).get("role") or request.args.get("role", "admin")
+    if role not in ROLE_LABELS:
+        abort(400, description="El rol indicado no es válido.")
+    return role
 
 
 def load_report(report_id):
@@ -34,11 +43,13 @@ def load_report(report_id):
 
 def render_report(report_id, *, pdf_mode=False):
     report = load_report(report_id)
+    current_role = selected_role()
     template_name = report.get("template", "reports/monthly_report.html")
     return render_template(
         template_name,
         report=report,
         report_id=report_id,
+        current_role=current_role,
         pdf_mode=pdf_mode,
     )
 
@@ -57,8 +68,8 @@ def editable_template_path(report):
     return template_path
 
 
-def template_source_from_request():
-    payload = request.get_json(silent=True) or {}
+def template_source_from_request(payload=None):
+    payload = payload or request.get_json(silent=True) or {}
     source = payload.get("template")
     if not isinstance(source, str) or not source.strip():
         abort(400, description="La plantilla no puede estar vacía.")
@@ -67,9 +78,14 @@ def template_source_from_request():
     return source
 
 
-def render_template_source(source, report, report_id):
+def render_template_source(source, report, report_id, current_role):
     template = current_app.jinja_env.from_string(source)
-    return template.render(report=report, report_id=report_id, pdf_mode=False)
+    return template.render(
+        report=report,
+        report_id=report_id,
+        current_role=current_role,
+        pdf_mode=False,
+    )
 
 
 @reports_bp.get("/")
@@ -101,11 +117,14 @@ def download_report(report_id):
 @reports_bp.get("/editor/<report_id>")
 def edit_report_template(report_id):
     report = load_report(report_id)
+    current_role = selected_role()
     template_path = editable_template_path(report)
     return render_template(
         "editor.html",
         report=report,
         report_id=report_id,
+        current_role=current_role,
+        roles=ROLE_LABELS,
         template_source=template_path.read_text(encoding="utf-8"),
     )
 
@@ -113,9 +132,11 @@ def edit_report_template(report_id):
 @reports_bp.post("/api/reports/<report_id>/preview")
 def preview_template_source(report_id):
     report = load_report(report_id)
-    source = template_source_from_request()
+    payload = request.get_json(silent=True) or {}
+    source = template_source_from_request(payload)
+    current_role = selected_role(payload)
     try:
-        html = render_template_source(source, report, report_id)
+        html = render_template_source(source, report, report_id, current_role)
     except TemplateError as error:
         return jsonify(error=str(error)), 422
     return jsonify(html=html)
@@ -125,10 +146,12 @@ def preview_template_source(report_id):
 def save_report_template(report_id):
     report = load_report(report_id)
     template_path = editable_template_path(report)
-    source = template_source_from_request()
+    payload = request.get_json(silent=True) or {}
+    source = template_source_from_request(payload)
+    current_role = selected_role(payload)
 
     try:
-        render_template_source(source, report, report_id)
+        render_template_source(source, report, report_id, current_role)
     except TemplateError as error:
         return jsonify(error=str(error)), 422
 

@@ -18,3 +18,9 @@
   </footer>
 {% endmacro %}
 
+{% macro protected_section(current_role, allowed_roles) %}
+  {% if can_view_section(current_role, allowed_roles) %}
+    {{ caller() }}
+  {% endif %}
+{% endmacro %}
+

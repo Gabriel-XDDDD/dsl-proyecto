@@ -41,6 +41,14 @@ body {
   text-decoration: none;
 }
 
+.active-role {
+  align-self: center;
+  margin-right: auto;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .report-page {
   width: min(100%, 980px);
   min-height: 100vh;

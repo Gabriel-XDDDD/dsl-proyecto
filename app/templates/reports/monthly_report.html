@@ -1,24 +1,13 @@
 {% extends "base.html" %}
-{% from "macros/report_components.html" import summary_card, corporate_signature, protected_section %}
+{% from "macros/report_components.html" import corporate_header, corporate_signature, protected_section, report_toolbar, summary_card %}
 
 {% block title %}{{ report.title }}{% endblock %}
 
 {% block content %}
   {% if not pdf_mode %}
-    <nav class="report-actions" aria-label="Acciones del reporte">
-      <span class="active-role">Vista: {{ role_labels[current_role] }}</span>
-      <a href="{{ url_for('reports.edit_report_template', report_id=report_id, role=current_role) }}">Editar plantilla</a>
-      <a href="{{ url_for('reports.download_report', report_id=report_id, role=current_role) }}">Descargar PDF</a>
-    </nav>
+    {{ report_toolbar(report_id, current_role) }}
   {% endif %}
-  <header class="report-header">
-    <div>
-      <p class="eyebrow">{{ report.company.area }}</p>
-      <h1>{{ report.title }}</h1>
-      <p class="period">{{ report.period.start|date_period(report.period.end) }}</p>
-    </div>
-    <div class="company-name">{{ report.company.name }}</div>
-  </header>
+  {{ corporate_header(report) }}
 
   {% call protected_section(current_role, ["admin", "manager"]) %}
     <section class="summary-grid" aria-label="Indicadores principales" data-section="financial-summary">

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JINJA-RPT · Reportes</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/catalog.css') }}">
+  </head>
+  <body>
+    <main class="catalog">
+      <header class="catalog-header">
+        <div><p>JINJA-RPT</p><h1>Reportes empresariales</h1><span>Selecciona un reporte para visualizarlo, editar su plantilla o exportarlo.</span></div>
+        <strong>{{ reports|length }} plantillas</strong>
+      </header>
+      <section class="report-grid" aria-label="Catálogo de reportes">
+        {% for report in reports %}
+          <article class="report-card">
+            <span>{{ report.category }}</span><h2>{{ report.title }}</h2><p>{{ report.description }}</p>
+            <div><a href="{{ url_for('reports.preview_report', report_id=report.id) }}">Ver reporte</a><a class="secondary" href="{{ url_for('reports.edit_report_template', report_id=report.id) }}">Editar</a></div>
+          </article>
+        {% endfor %}
+      </section>
+    </main>
+  </body>
+</html>

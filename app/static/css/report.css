@@ -183,6 +183,15 @@ td small {
 
 .numeric {
   text-align: right;
+  white-space: nowrap;
+}
+
+.sales-table {
+  table-layout: fixed;
+}
+
+.sales-table .channel-column {
+  width: 27%;
 }
 
 .status {
@@ -290,6 +299,11 @@ td small {
     padding: 14px;
   }
 
+  .summary-card__value {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+
   .report-section {
     margin-top: 24px;
   }
@@ -297,6 +311,16 @@ td small {
   th,
   td {
     padding: 9px 10px;
+  }
+
+  .sales-table {
+    font-size: 9pt;
+  }
+
+  .sales-table th,
+  .sales-table td {
+    padding-right: 6px;
+    padding-left: 6px;
   }
 
   .observations {

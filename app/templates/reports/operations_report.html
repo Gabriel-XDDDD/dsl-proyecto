@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros/report_components.html" import corporate_header, corporate_signature, protected_section, report_toolbar, summary_card %}
+
+{% block title %}{{ report.title }}{% endblock %}
+
+{% block content %}
+  {% if not pdf_mode %}{{ report_toolbar(report_id, current_role) }}{% endif %}
+  {{ corporate_header(report) }}
+
+  <section class="summary-grid" aria-label="Indicadores operativos">
+    {{ summary_card("Órdenes completadas", report.summary.completed_orders|number_abbrev, report.summary.completion_delta) }}
+    {{ summary_card("Nivel de servicio", report.summary.service_level|percent_delta(false), report.summary.service_delta) }}
+    {{ summary_card("Incidentes", report.summary.incidents|number_abbrev) }}
+  </section>
+
+  <section class="report-section">
+    <div class="section-heading">
+      <div><p class="eyebrow">Control de procesos</p><h2>Resultados por proceso</h2></div>
+      <span>{{ report.processes|length }} procesos</span>
+    </div>
+    <table>
+      <thead><tr><th>Proceso</th><th class="numeric">Volumen</th><th class="numeric">Cumplimiento</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for process in report.processes %}
+          <tr>
+            <td><strong>{{ process.name }}</strong><small>{{ process.owner }}</small></td>
+            <td class="numeric">{{ process.volume|number_abbrev }}</td>
+            <td class="numeric">{{ process.compliance|percent_delta(false) }}</td>
+            <td>{{ process.status|status_badge }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% call protected_section(current_role, ["admin"]) %}
+    <section class="report-section observations" data-section="operations-costs">
+      <p class="eyebrow">Información restringida</p><h2>Costos y observaciones operativas</h2>
+      <p><strong>Costo del periodo:</strong> {{ report.total_cost|currency(report.currency) }}.</p><p>{{ report.observations }}</p>
+    </section>
+  {% endcall %}
+  {{ corporate_signature(report.company) }}
+{% endblock %}

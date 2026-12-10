@@ -1,0 +1,147 @@
+/* Reglas de impresión: las aplican el navegador y WeasyPrint (media="print"). */
+
+@page {
+  size: A4;
+  margin: 22mm 16mm 20mm;
+
+  /* Encabezado y pie repetidos en cada página. */
+  @top-left {
+    content: string(company);
+    color: #64748b;
+    font-size: 9pt;
+    font-weight: 700;
+  }
+
+  @top-right {
+    content: string(report-title);
+    color: #64748b;
+    font-size: 9pt;
+  }
+
+  @bottom-left {
+    content: "Documento de uso interno";
+    color: #64748b;
+    font-size: 9pt;
+  }
+
+  @bottom-right {
+    content: "Página " counter(page) " de " counter(pages);
+    color: #64748b;
+    font-size: 9pt;
+  }
+}
+
+/* La primera página ya muestra la cabecera completa. */
+@page :first {
+  @top-left { content: none; }
+  @top-right { content: none; }
+}
+
+@media print {
+  :root {
+    background: #fff;
+    font-size: 11pt;
+  }
+
+  .report-page {
+    width: auto;
+    min-height: auto;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .report-actions {
+    display: none;
+  }
+
+  .company-name {
+    string-set: company content();
+  }
+
+  h1 {
+    string-set: report-title content();
+    font-size: 28px;
+  }
+
+  .report-header {
+    padding-bottom: 16px;
+  }
+
+  /* Cortes de página. */
+  h2,
+  .section-heading {
+    break-after: avoid;
+  }
+
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  .summary-grid,
+  .summary-card,
+  .keep-together,
+  .text-section p,
+  .signature,
+  .report-footer {
+    break-inside: avoid;
+  }
+
+  .signature,
+  .report-footer {
+    break-before: avoid;
+  }
+
+  .page-break {
+    break-before: page;
+  }
+
+  /* Densidad. */
+  .summary-grid {
+    margin: 18px 0;
+  }
+
+  .summary-card {
+    padding: 12px;
+  }
+
+  .summary-card__value {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  .report-section {
+    margin-top: 20px;
+  }
+
+  th,
+  td {
+    padding: 8px 10px;
+  }
+
+  .sales-table {
+    font-size: 9pt;
+  }
+
+  .sales-table th,
+  .sales-table td {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .text-section--observations,
+  .text-section--conclusions,
+  .text-section--costs {
+    padding: 12px 16px;
+  }
+
+  .signature {
+    margin-top: 48px;
+  }
+}

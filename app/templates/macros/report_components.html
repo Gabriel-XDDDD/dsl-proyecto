@@ -1,46 +1,115 @@
+{# Componentes reutilizables de los reportes. #}
+
+{% macro corporate_header(title, company) %}
+  <header class="report-header">
+    <div>
+      {{ company_info(company) }}
+      <h1>{{ title }}</h1>
+    </div>
+    <img class="company-logo" alt="Logotipo de {{ company.name }}"
+         src="{{ url_for('static', filename=company.logo or 'img/logo.svg') }}">
+  </header>
+{% endmacro %}
+
+{% macro company_info(company) %}
+  <div class="company-info">
+    <span class="company-name">{{ company.name }}</span>
+    <span class="eyebrow">{{ company.area }}</span>
+    {% if company.ruc %}<span>RUC {{ company.ruc }}</span>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro report_meta(period, generated_at) %}
+  <dl class="report-meta">
+    <div>
+      <dt>Periodo evaluado</dt>
+      <dd class="period">{{ period.start|date_period(period.end, period.type) }}</dd>
+    </div>
+    <div>
+      <dt>Fecha de generación</dt>
+      <dd>{{ generated_at|date_period }}</dd>
+    </div>
+  </dl>
+{% endmacro %}
+
+{# Cantidad de filas, tolerando datos ausentes o de otro tipo. #}
+{% macro row_count(rows, noun) %}{{ rows|length if rows is sequence else 0 }} {{ noun }}{% endmacro %}
+
+{% macro section_heading(eyebrow, title, aside="") %}
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">{{ eyebrow }}</p>
+      <h2>{{ title }}</h2>
+    </div>
+    {% if aside %}<span>{{ aside }}</span>{% endif %}
+  </div>
+{% endmacro %}
+
+{# Indicador financiero u operativo; el color sale del signo ya formateado. #}
 {% macro summary_card(label, value, delta=None) %}
   <article class="summary-card">
     <p class="summary-card__label">{{ label }}</p>
     <p class="summary-card__value">{{ value }}</p>
-    {% if delta is not none %}
-      <p class="summary-card__delta {{ 'positive' if delta >= 0 else 'negative' }}">
-        {{ delta|percent_delta }} frente al periodo anterior
+    {% set change = delta|percent_delta %}
+    {% if change != "—" %}
+      <p class="summary-card__delta {{ 'positive' if change.startswith('+') else 'negative' if change.startswith('-') else '' }}">
+        {{ change }} frente al periodo anterior
       </p>
     {% endif %}
   </article>
 {% endmacro %}
 
-{% macro report_toolbar(report_id, current_role) %}
-  <nav class="report-actions" aria-label="Acciones del reporte">
-    <a class="back-link" href="{{ url_for('reports.index') }}">Todos los reportes</a>
-    <span class="active-role">Vista: {{ role_labels[current_role] }}</span>
-    <a href="{{ url_for('reports.edit_report_template', report_id=report_id, role=current_role) }}">Editar plantilla</a>
-    <a href="{{ url_for('reports.download_report', report_id=report_id, role=current_role) }}">Descargar PDF</a>
-  </nav>
+{#
+  Tabla genérica. `columns` es una lista de (título, clase) y el bloque `call`
+  recibe cada fila para pintar sus celdas.
+#}
+{% macro data_table(columns, rows, css_class="") %}
+  <table class="{{ css_class }}">
+    <thead>
+      <tr>
+        {% for title, column_class in columns %}<th class="{{ column_class }}">{{ title }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in (rows if rows is sequence else []) if row is mapping %}
+        <tr>{{ caller(row) }}</tr>
+      {% else %}
+        <tr><td class="empty" colspan="{{ columns|length }}">Sin datos disponibles.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
 {% endmacro %}
 
-{% macro corporate_header(report) %}
-  <header class="report-header">
-    <div>
-      <p class="eyebrow">{{ report.company.area }}</p>
-      <h1>{{ report.title }}</h1>
-      <p class="period">{{ report.period.start|date_period(report.period.end) }}</p>
+{# `content` admite un texto o una lista de párrafos. #}
+{% macro text_section(name, eyebrow, title, content) %}
+  {% set paragraphs = [content] if content is string else content %}
+  {# Los bloques cortos no se parten; los largos fluyen entre páginas. #}
+  <section class="report-section text-section text-section--{{ name }}{% if paragraphs|length <= 3 %} keep-together{% endif %}" data-section="{{ name }}">
+    {{ section_heading(eyebrow, title) }}
+    {% for paragraph in paragraphs %}
+      <p>{{ paragraph }}</p>
+    {% endfor %}
+  </section>
+{% endmacro %}
+
+{% macro signature_block(signature) %}
+  <div class="signature">
+    <div class="signature__line">
+      <strong>{{ signature.name or "Responsable del reporte" }}</strong>
+      <span>{{ signature.position or "Firma y sello" }}</span>
     </div>
-    <div class="company-name">{{ report.company.name }}</div>
-  </header>
+  </div>
 {% endmacro %}
 
-{% macro corporate_signature(company) %}
-  <footer class="signature">
-    <strong>{{ company.name }}</strong>
-    <span>{{ company.area }}</span>
-    <span>Documento generado automáticamente</span>
+{% macro corporate_footer(company) %}
+  <footer class="report-footer">
+    <strong>{{ company.name }}</strong> · {{ company.area }} · Documento generado automáticamente
   </footer>
 {% endmacro %}
 
-{% macro protected_section(current_role, allowed_roles) %}
-  {% if can_view_section(current_role, allowed_roles) %}
+{# Muestra el contenido del bloque `call` solo si el rol tiene acceso. #}
+{% macro protected_section(current_role, section) %}
+  {% if can_view_section(current_role, section) %}
     {{ caller() }}
   {% endif %}
 {% endmacro %}
-

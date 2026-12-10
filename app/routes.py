@@ -9,10 +9,8 @@ from flask import (
     abort,
     current_app,
     jsonify,
-    redirect,
     render_template,
     request,
-    url_for,
 )
 from jinja2 import TemplateError
 from weasyprint import CSS, HTML
@@ -90,7 +88,22 @@ def render_template_source(source, report, report_id, current_role):
 
 @reports_bp.get("/")
 def index():
-    return redirect(url_for("reports.preview_report", report_id="sample_report"))
+    data_dir = Path(current_app.config["REPORT_DATA_DIR"]).resolve()
+    reports = []
+    for report_path in sorted(data_dir.glob("*.json")):
+        with report_path.open(encoding="utf-8") as report_file:
+            report = json.load(report_file)
+        reports.append(
+            {
+                "id": report_path.stem,
+                "title": report.get("title", report_path.stem),
+                "category": report.get("category", "Reporte empresarial"),
+                "description": report.get(
+                    "description", "Reporte generado con Jinja2."
+                ),
+            }
+        )
+    return render_template("reports_index.html", reports=reports)
 
 
 @reports_bp.get("/reports/<report_id>")

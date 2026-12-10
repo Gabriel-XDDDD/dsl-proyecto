@@ -1,0 +1,17 @@
+{
+  "template": "reports/sales_report.html",
+  "title": "Reporte mensual de ventas",
+  "category": "Ventas",
+  "description": "Ventas reales frente a metas, pedidos y resultados por canal comercial.",
+  "currency": "PEN",
+  "company": {"name": "Andes Operaciones", "area": "Dirección Comercial"},
+  "period": {"start": "2026-11-01", "end": "2026-11-30"},
+  "summary": {"total_sales": 628450.8, "sales_delta": 11.6, "orders": 4280, "orders_delta": 7.3, "average_ticket": 146.83, "ticket_delta": 4.1},
+  "channels": [
+    {"name": "Tienda física", "sales": 286400.2, "target": 270000, "orders": 1850, "delta": 6.1, "status": "ok"},
+    {"name": "Comercio electrónico", "sales": 204350.6, "target": 190000, "orders": 1640, "delta": 7.6, "status": "ok"},
+    {"name": "Ventas corporativas", "sales": 97800, "target": 110000, "orders": 190, "delta": -11.1, "status": "warning"},
+    {"name": "Marketplace", "sales": 39900, "target": 60000, "orders": 600, "delta": -33.5, "status": "critical"}
+  ],
+  "observations": "El canal digital mantiene el crecimiento del periodo. Ventas corporativas y marketplace requieren revisar metas, campañas y disponibilidad de productos."
+}

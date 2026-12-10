@@ -26,6 +26,8 @@ python run.py
 
 Abrir `http://127.0.0.1:5000/reports/sample_report` para la vista HTML o `http://127.0.0.1:5000/reports/sample_report.pdf` para descargar el PDF.
 
+El editor con vista previa en tiempo real está disponible en `http://127.0.0.1:5000/editor/sample_report`.
+
 ## Pruebas
 
 ```bash

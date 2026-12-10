@@ -11,6 +11,8 @@ def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
         REPORT_DATA_DIR=project_root / "data",
+        REPORT_TEMPLATE_DIR=Path(app.root_path) / "templates",
+        MAX_TEMPLATE_SIZE=200_000,
     )
 
     if test_config:

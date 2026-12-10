@@ -4,6 +4,12 @@
 {% block title %}{{ report.title }}{% endblock %}
 
 {% block content %}
+  {% if not pdf_mode %}
+    <nav class="report-actions" aria-label="Acciones del reporte">
+      <a href="{{ url_for('reports.edit_report_template', report_id=report_id) }}">Editar plantilla</a>
+      <a href="{{ url_for('reports.download_report', report_id=report_id) }}">Descargar PDF</a>
+    </nav>
+  {% endif %}
   <header class="report-header">
     <div>
       <p class="eyebrow">{{ report.company.area }}</p>

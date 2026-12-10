@@ -108,3 +108,47 @@ def test_editor_saves_valid_template_atomically(tmp_path):
     assert response.status_code == 200
     assert template_path.read_text(encoding="utf-8") == updated_source
 
+
+def test_admin_can_view_every_protected_section():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get("/reports/sample_report?role=admin")
+
+    assert response.status_code == 200
+    assert 'data-section="financial-summary"' in response.text
+    assert 'data-section="management-observations"' in response.text
+
+
+def test_manager_cannot_view_admin_only_observations():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get("/reports/sample_report?role=manager")
+
+    assert response.status_code == 200
+    assert 'data-section="financial-summary"' in response.text
+    assert 'data-section="management-observations"' not in response.text
+    assert "Resultados por unidad" in response.text
+
+
+def test_analyst_only_views_operational_section():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get("/reports/sample_report?role=analyst")
+
+    assert response.status_code == 200
+    assert 'data-section="financial-summary"' not in response.text
+    assert 'data-section="management-observations"' not in response.text
+    assert "Resultados por unidad" in response.text
+
+
+def test_unknown_role_is_rejected():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get("/reports/sample_report?role=unknown")
+
+    assert response.status_code == 400
+

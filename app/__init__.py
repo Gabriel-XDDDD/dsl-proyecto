@@ -3,6 +3,7 @@ from pathlib import Path
 from flask import Flask
 
 from .filters import register_filters
+from .permissions import register_permissions
 from .routes import reports_bp
 
 
@@ -19,6 +20,7 @@ def create_app(test_config=None):
         app.config.update(test_config)
 
     register_filters(app)
+    register_permissions(app)
     app.register_blueprint(reports_bp)
     return app
 

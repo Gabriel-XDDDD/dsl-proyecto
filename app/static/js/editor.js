@@ -4,6 +4,7 @@ const previewError = document.querySelector("#preview-error");
 const previewStatus = document.querySelector("#preview-status");
 const editorStatus = document.querySelector("#editor-status");
 const saveButton = document.querySelector("#save-button");
+const roleSelector = document.querySelector("#role-selector");
 const reportId = document.body.dataset.reportId;
 
 let previewTimer;
@@ -21,7 +22,7 @@ async function renderPreview() {
   const response = await fetch(`/api/reports/${reportId}/preview`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ template: editor.value }),
+    body: JSON.stringify({ template: editor.value, role: roleSelector.value }),
   });
   const result = await response.json();
 
@@ -45,6 +46,8 @@ editor.addEventListener("input", () => {
   previewTimer = setTimeout(renderPreview, 400);
 });
 
+roleSelector.addEventListener("change", renderPreview);
+
 editor.addEventListener("keydown", (event) => {
   if (event.key !== "Tab") return;
   event.preventDefault();
@@ -61,7 +64,7 @@ saveButton.addEventListener("click", async () => {
   const response = await fetch(`/api/reports/${reportId}/template`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ template: editor.value }),
+    body: JSON.stringify({ template: editor.value, role: roleSelector.value }),
   });
   const result = await response.json();
 

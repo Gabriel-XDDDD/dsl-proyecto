@@ -55,6 +55,22 @@ h2 {
   gap: 10px;
 }
 
+.role-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b8c5d8;
+  font-size: 12px;
+}
+
+.role-picker select {
+  border: 1px solid #49617f;
+  border-radius: 7px;
+  padding: 8px;
+  color: #fff;
+  background: #101827;
+}
+
 .editor-actions a,
 .editor-actions button {
   border: 1px solid #49617f;

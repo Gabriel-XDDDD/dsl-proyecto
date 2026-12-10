@@ -1,13 +1,14 @@
 {% extends "base.html" %}
-{% from "macros/report_components.html" import summary_card, corporate_signature %}
+{% from "macros/report_components.html" import summary_card, corporate_signature, protected_section %}
 
 {% block title %}{{ report.title }}{% endblock %}
 
 {% block content %}
   {% if not pdf_mode %}
     <nav class="report-actions" aria-label="Acciones del reporte">
-      <a href="{{ url_for('reports.edit_report_template', report_id=report_id) }}">Editar plantilla</a>
-      <a href="{{ url_for('reports.download_report', report_id=report_id) }}">Descargar PDF</a>
+      <span class="active-role">Vista: {{ role_labels[current_role] }}</span>
+      <a href="{{ url_for('reports.edit_report_template', report_id=report_id, role=current_role) }}">Editar plantilla</a>
+      <a href="{{ url_for('reports.download_report', report_id=report_id, role=current_role) }}">Descargar PDF</a>
     </nav>
   {% endif %}
   <header class="report-header">
@@ -19,11 +20,13 @@
     <div class="company-name">{{ report.company.name }}</div>
   </header>
 
-  <section class="summary-grid" aria-label="Indicadores principales">
-    {{ summary_card("Ingresos", report.summary.revenue|currency(report.currency), report.summary.revenue_delta) }}
-    {{ summary_card("Gastos", report.summary.expenses|currency(report.currency), report.summary.expenses_delta) }}
-    {{ summary_card("Resultado", report.summary.profit|currency(report.currency), report.summary.profit_delta) }}
-  </section>
+  {% call protected_section(current_role, ["admin", "manager"]) %}
+    <section class="summary-grid" aria-label="Indicadores principales" data-section="financial-summary">
+      {{ summary_card("Ingresos", report.summary.revenue|currency(report.currency), report.summary.revenue_delta) }}
+      {{ summary_card("Gastos", report.summary.expenses|currency(report.currency), report.summary.expenses_delta) }}
+      {{ summary_card("Resultado", report.summary.profit|currency(report.currency), report.summary.profit_delta) }}
+    </section>
+  {% endcall %}
 
   <section class="report-section">
     <div class="section-heading">
@@ -59,11 +62,13 @@
     </table>
   </section>
 
-  <section class="report-section observations">
-    <p class="eyebrow">Conclusión</p>
-    <h2>Observaciones del periodo</h2>
-    <p>{{ report.observations }}</p>
-  </section>
+  {% call protected_section(current_role, ["admin"]) %}
+    <section class="report-section observations" data-section="management-observations">
+      <p class="eyebrow">Conclusión reservada</p>
+      <h2>Observaciones de gerencia</h2>
+      <p>{{ report.observations }}</p>
+    </section>
+  {% endcall %}
 
   {{ corporate_signature(report.company) }}
 {% endblock %}

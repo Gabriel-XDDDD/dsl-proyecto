@@ -1,7 +1,20 @@
 import json
+import os
+import tempfile
 from pathlib import Path
 
-from flask import Blueprint, Response, abort, current_app, redirect, render_template, url_for
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from jinja2 import TemplateError
 from weasyprint import CSS, HTML
 
 
@@ -22,7 +35,41 @@ def load_report(report_id):
 def render_report(report_id, *, pdf_mode=False):
     report = load_report(report_id)
     template_name = report.get("template", "reports/monthly_report.html")
-    return render_template(template_name, report=report, pdf_mode=pdf_mode)
+    return render_template(
+        template_name,
+        report=report,
+        report_id=report_id,
+        pdf_mode=pdf_mode,
+    )
+
+
+def editable_template_path(report):
+    templates_dir = Path(current_app.config["REPORT_TEMPLATE_DIR"]).resolve()
+    template_name = report.get("template", "reports/monthly_report.html")
+    template_path = (templates_dir / template_name).resolve()
+
+    if (
+        templates_dir not in template_path.parents
+        or template_path.suffix != ".html"
+        or not template_path.is_file()
+    ):
+        abort(404)
+    return template_path
+
+
+def template_source_from_request():
+    payload = request.get_json(silent=True) or {}
+    source = payload.get("template")
+    if not isinstance(source, str) or not source.strip():
+        abort(400, description="La plantilla no puede estar vacía.")
+    if len(source.encode("utf-8")) > current_app.config["MAX_TEMPLATE_SIZE"]:
+        abort(413, description="La plantilla supera el tamaño permitido.")
+    return source
+
+
+def render_template_source(source, report, report_id):
+    template = current_app.jinja_env.from_string(source)
+    return template.render(report=report, report_id=report_id, pdf_mode=False)
 
 
 @reports_bp.get("/")
@@ -49,4 +96,52 @@ def download_report(report_id):
             "Content-Disposition": f'attachment; filename="{report_id}.pdf"'
         },
     )
+
+
+@reports_bp.get("/editor/<report_id>")
+def edit_report_template(report_id):
+    report = load_report(report_id)
+    template_path = editable_template_path(report)
+    return render_template(
+        "editor.html",
+        report=report,
+        report_id=report_id,
+        template_source=template_path.read_text(encoding="utf-8"),
+    )
+
+
+@reports_bp.post("/api/reports/<report_id>/preview")
+def preview_template_source(report_id):
+    report = load_report(report_id)
+    source = template_source_from_request()
+    try:
+        html = render_template_source(source, report, report_id)
+    except TemplateError as error:
+        return jsonify(error=str(error)), 422
+    return jsonify(html=html)
+
+
+@reports_bp.put("/api/reports/<report_id>/template")
+def save_report_template(report_id):
+    report = load_report(report_id)
+    template_path = editable_template_path(report)
+    source = template_source_from_request()
+
+    try:
+        render_template_source(source, report, report_id)
+    except TemplateError as error:
+        return jsonify(error=str(error)), 422
+
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=template_path.parent,
+        prefix=f".{template_path.name}.",
+        delete=False,
+    ) as temporary_file:
+        temporary_file.write(source)
+        temporary_path = temporary_file.name
+
+    os.replace(temporary_path, template_path)
+    return jsonify(message="Plantilla guardada correctamente.")
 

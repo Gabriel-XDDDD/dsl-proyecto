@@ -24,6 +24,23 @@ body {
   margin: 0;
 }
 
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.report-actions a {
+  border-radius: 8px;
+  padding: 9px 13px;
+  color: #fff;
+  background: #2457d6;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .report-page {
   width: min(100%, 980px);
   min-height: 100vh;
@@ -243,6 +260,10 @@ td small {
     margin: 0;
     padding: 0;
     box-shadow: none;
+  }
+
+  .report-actions {
+    display: none;
   }
 
   .report-header {

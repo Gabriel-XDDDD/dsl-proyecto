@@ -1,64 +1,29 @@
 {% extends "base.html" %}
-{% from "macros/report_components.html" import corporate_header, corporate_signature, protected_section, report_toolbar, summary_card %}
+{% from "macros/report_components.html" import data_table, protected_section, row_count, section_heading, summary_card %}
 
-{% block title %}{{ report.title }}{% endblock %}
-
-{% block content %}
-  {% if not pdf_mode %}
-    {{ report_toolbar(report_id, current_role) }}
-  {% endif %}
-  {{ corporate_header(report) }}
-
-  {% call protected_section(current_role, ["admin", "manager"]) %}
-    <section class="summary-grid" aria-label="Indicadores principales" data-section="financial-summary">
+{% block indicators %}
+  {% call protected_section(current_role, "indicators") %}
+    <section class="summary-grid" aria-label="Indicadores financieros" data-section="indicators">
       {{ summary_card("Ingresos", report.summary.revenue|currency(report.currency), report.summary.revenue_delta) }}
       {{ summary_card("Gastos", report.summary.expenses|currency(report.currency), report.summary.expenses_delta) }}
       {{ summary_card("Resultado", report.summary.profit|currency(report.currency), report.summary.profit_delta) }}
     </section>
   {% endcall %}
-
-  <section class="report-section">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">Detalle operativo</p>
-        <h2>Resultados por unidad</h2>
-      </div>
-      <span>{{ report.units|length }} unidades</span>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>Unidad</th>
-          <th class="numeric">Ingresos</th>
-          <th class="numeric">Variación</th>
-          <th>Estado</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for unit in report.units %}
-          <tr>
-            <td>
-              <strong>{{ unit.name }}</strong>
-              <small>{{ unit.transactions|number_abbrev }} operaciones</small>
-            </td>
-            <td class="numeric">{{ unit.revenue|currency(report.currency) }}</td>
-            <td class="numeric">{{ unit.delta|percent_delta }}</td>
-            <td>{{ unit.status|status_badge }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-
-  {% call protected_section(current_role, ["admin"]) %}
-    <section class="report-section observations" data-section="management-observations">
-      <p class="eyebrow">Conclusión reservada</p>
-      <h2>Observaciones de gerencia</h2>
-      <p>{{ report.observations }}</p>
-    </section>
-  {% endcall %}
-
-  {{ corporate_signature(report.company) }}
 {% endblock %}
 
+{% block results %}
+  {% call protected_section(current_role, "results") %}
+    <section class="report-section" data-section="results">
+      {{ section_heading("Detalle operativo", "Resultados por unidad", row_count(report.units, "unidades")) }}
+      {% call(unit) data_table([("Unidad", ""), ("Ingresos", "numeric"), ("Variación", "numeric"), ("Estado", "")], report.units) %}
+        <td>
+          <strong>{{ unit.name }}</strong>
+          <small>{{ unit.transactions|number_abbrev }} operaciones</small>
+        </td>
+        <td class="numeric">{{ unit.revenue|currency(report.currency) }}</td>
+        <td class="numeric">{{ unit.delta|percent_delta }}</td>
+        <td>{{ unit.status|status_badge }}</td>
+      {% endcall %}
+    </section>
+  {% endcall %}
+{% endblock %}

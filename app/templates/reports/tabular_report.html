@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "macros/report_components.html" import protected_section, row_count, section_heading, summary_card %}
+
+{% block indicators %}
+  {% call protected_section(current_role, "indicators") %}
+    <section class="summary-grid" aria-label="Resumen del archivo" data-section="indicators">
+      {{ summary_card("Registros", report.rows|length|number_abbrev) }}
+      {{ summary_card("Columnas", report.columns|length|number_abbrev) }}
+      {{ summary_card("Fuente", "Excel") }}
+    </section>
+  {% endcall %}
+{% endblock %}
+
+{% block results %}
+  {% call protected_section(current_role, "results") %}
+    <section class="report-section" data-section="results">
+      {{ section_heading("Datos importados", "Contenido del archivo", row_count(report.rows, "registros")) }}
+      <div class="table-scroll">
+        <table class="imported-table">
+          <thead>
+            <tr>{% for column in report.columns %}<th>{{ column.label }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+            {% for row in report.rows %}
+              <tr>{% for column in report.columns %}<td>{{ row[column.key] }}</td>{% endfor %}</tr>
+            {% else %}
+              <tr><td class="empty" colspan="{{ report.columns|length or 1 }}">Sin datos disponibles.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endcall %}
+{% endblock %}

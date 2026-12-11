@@ -24,7 +24,7 @@ SECTION_ACCESS = {
 # Campos del JSON que alimentan cada sección restringida.
 SECTION_FIELDS = {
     "indicators": ("summary",),
-    "results": ("units", "channels", "processes"),
+    "results": ("units", "channels", "processes", "columns", "rows"),
     "observations": ("observations",),
     "conclusions": ("conclusions",),
     "costs": ("total_cost",),

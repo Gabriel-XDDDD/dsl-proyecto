@@ -3,54 +3,77 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Editor · {{ report.title }}</title>
+    <title>Diseñador · {{ report.title }}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/editor.css') }}">
   </head>
-  <body data-report-id="{{ report_id }}">
-    <header class="editor-header">
-      <div>
-        <span>JINJA-RPT</span>
-        <h1>Editor de plantilla</h1>
+  <body data-report-id="{{ report_id }}" data-can-edit="{{ 'true' if current_role == 'admin' else 'false' }}">
+    <header class="workspace-header">
+      <div class="workspace-brand">
+        <a class="icon-button" href="{{ url_for('reports.index') }}" aria-label="Volver al catálogo">←</a>
+        <div><span class="product-label">JINJA-RPT</span><h1>Diseñador de reportes</h1></div>
       </div>
-      <div class="editor-actions">
-        <label class="role-picker">
-          Vista como
-          <select id="role-selector">
-            {% for role, label in roles.items() %}
-              <option value="{{ role }}" {{ "selected" if role == current_role else "" }}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <a id="report-link" href="{{ url_for('reports.preview_report', report_id=report_id, role=current_role) }}">Ver reporte</a>
-        <button id="save-button" type="button"{% if current_role != "admin" %} disabled{% endif %}>Guardar cambios</button>
+      <div class="workspace-actions">
+        <label class="role-picker"><span>Vista como</span><select id="role-selector">
+          {% for role, label in roles.items() %}<option value="{{ role }}" {{ "selected" if role == current_role else "" }}>{{ label }}</option>{% endfor %}
+        </select></label>
+        <a id="report-link" class="button button--secondary" href="{{ url_for('reports.preview_report', report_id=report_id, role=current_role) }}">Abrir reporte</a>
+        <button id="save-button" class="button button--primary" type="button"{% if current_role != "admin" %} disabled{% endif %}>Guardar</button>
       </div>
     </header>
 
-    <main class="editor-layout">
-      <section class="editor-panel" aria-labelledby="code-title">
-        <div class="panel-heading">
-          <div>
-            <span>Plantilla Jinja2</span>
-            <h2 id="code-title">{{ report.template }}</h2>
-          </div>
-          <span id="editor-status" class="status" aria-live="polite">Lista</span>
+    <nav class="workspace-tabs" aria-label="Modos de edición">
+      <button class="workspace-tab is-active" type="button" data-panel="visual-panel">Editor visual</button>
+      <button class="workspace-tab" type="button" data-panel="code-panel">Código Jinja2 <span>Avanzado</span></button>
+      <div id="editor-status" class="save-status" aria-live="polite">Sin cambios</div>
+    </nav>
+
+    <main class="workspace">
+      <section id="visual-panel" class="editing-panel is-active" aria-label="Editor visual">
+        <div class="properties-panel">
+          <div class="properties-heading"><span>Contenido</span><h2>Datos del reporte</h2><p>Edita los campos principales sin tocar código.</p></div>
+          <form id="visual-form" class="visual-form">
+            <label>Título<input name="title" value="{{ report.title }}" maxlength="180" required></label>
+            <div class="form-row">
+              <label>Categoría<input name="category" value="{{ report.category }}" maxlength="180" required></label>
+              <label>Moneda<select name="currency"><option value="PEN" {{ 'selected' if report.currency == 'PEN' else '' }}>PEN</option><option value="USD" {{ 'selected' if report.currency == 'USD' else '' }}>USD</option></select></label>
+            </div>
+            <label>Descripción<textarea name="description" rows="3" maxlength="500">{{ report.description }}</textarea></label>
+            <div class="section-divider"><span>Empresa</span></div>
+            <label>Nombre<input name="company_name" value="{{ report.company.name }}" maxlength="180" required></label>
+            <label>Área responsable<input name="company_area" value="{{ report.company.area }}" maxlength="180" required></label>
+            <div class="section-divider"><span>Periodo</span></div>
+            <div class="form-row">
+              <label>Desde<input name="period_start" type="date" value="{{ report.period.start }}" required></label>
+              <label>Hasta<input name="period_end" type="date" value="{{ report.period.end }}" required></label>
+            </div>
+          </form>
+
+          <section id="excel-import" class="import-card">
+            <div class="import-icon">XLSX</div>
+            <div><h3>Importar datos de Excel</h3><p>Crea y guarda un reporte tabular desde la primera hoja del archivo.</p></div>
+            <label class="file-button" for="excel-file">Seleccionar archivo</label>
+            <input id="excel-file" type="file" accept=".xlsx,.xlsm" hidden>
+            <span id="import-status" class="import-status" aria-live="polite"></span>
+          </section>
         </div>
-        <textarea id="template-editor" spellcheck="false" aria-label="Código de la plantilla">{{ template_source }}</textarea>
+
+        <section class="canvas-panel" aria-labelledby="preview-title">
+          <div class="canvas-toolbar">
+            <div><span>Documento</span><h2 id="preview-title">Vista previa en tiempo real</h2></div>
+            <span id="preview-status" class="preview-status is-success" aria-live="polite">Actualizada</span>
+          </div>
+          <div id="preview-error" class="preview-error" role="alert" hidden></div>
+          <div class="canvas-stage"><iframe id="report-preview" title="Vista previa del reporte" sandbox src="{{ url_for('reports.preview_report', report_id=report_id, role=current_role) }}"></iframe></div>
+        </section>
       </section>
 
-      <section class="preview-panel" aria-labelledby="preview-title">
-        <div class="panel-heading">
-          <div>
-            <span>Dataset de muestra</span>
-            <h2 id="preview-title">Vista previa en tiempo real</h2>
-          </div>
-          <span id="preview-status" class="status status--success" aria-live="polite">Actualizada</span>
-        </div>
-        <div id="preview-error" class="preview-error" role="alert" hidden></div>
-        <iframe id="report-preview" title="Vista previa del reporte" sandbox></iframe>
+      <section id="code-panel" class="editing-panel code-workspace" aria-label="Editor de código" hidden>
+        <div class="code-info"><span>Plantilla Jinja2</span><h2>{{ report.template }}</h2><p>Modo avanzado para editar la estructura, macros y condiciones del DSL.</p></div>
+        <textarea id="template-editor" spellcheck="false" aria-label="Código de la plantilla">{{ template_source }}</textarea>
       </section>
     </main>
 
+    <script id="initial-report-data" type="application/json">{{ report|tojson }}</script>
     <script src="{{ url_for('static', filename='js/editor.js') }}"></script>
   </body>
 </html>

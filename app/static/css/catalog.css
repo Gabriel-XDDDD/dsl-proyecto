@@ -7,6 +7,8 @@ body { margin: 0; }
 .catalog-header h1 { margin: 0 0 10px; font-size: clamp(34px, 5vw, 54px); letter-spacing: -.05em; }
 .catalog-header span, .report-card p { color: #64748b; line-height: 1.6; }
 .catalog-header strong { align-self: flex-start; border-radius: 999px; padding: 10px 14px; color: #2457d6; background: #dfe8ff; white-space: nowrap; }
+.catalog-actions { display: flex; align-items: center; gap: 9px; }
+.catalog-actions a { border-radius: 9px; padding: 10px 14px; color: #fff; background: #2457d6; font-size: 13px; font-weight: 750; text-decoration: none; white-space: nowrap; }
 .report-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .report-card { display: flex; min-height: 260px; border: 1px solid #d7e0eb; border-radius: 16px; padding: 24px; background: #fff; box-shadow: 0 12px 36px rgba(23, 32, 51, .07); flex-direction: column; }
 .report-card h2 { margin: 4px 0 10px; font-size: 23px; }
@@ -14,4 +16,4 @@ body { margin: 0; }
 .report-card div { display: flex; gap: 9px; margin-top: auto; }
 .report-card a { border-radius: 8px; padding: 9px 13px; color: #fff; background: #2457d6; font-size: 13px; font-weight: 700; text-decoration: none; }
 .report-card a.secondary { color: #2457d6; background: #e8efff; }
-@media (max-width: 840px) { .report-grid { grid-template-columns: 1fr; } .catalog-header { flex-direction: column; } }
+@media (max-width: 840px) { .report-grid { grid-template-columns: 1fr; } .catalog-header { flex-direction: column; } .catalog-actions { align-items: flex-start; } }

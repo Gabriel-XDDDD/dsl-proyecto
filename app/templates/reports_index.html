@@ -10,7 +10,10 @@
     <main class="catalog">
       <header class="catalog-header">
         <div><p>JINJA-RPT</p><h1>Reportes empresariales</h1><span>Selecciona un reporte para visualizarlo, editar su plantilla o exportarlo.</span></div>
-        <strong>{{ reports|length }} plantillas</strong>
+        <div class="catalog-actions">
+          <strong>{{ reports|length }} plantillas</strong>
+          <a href="{{ url_for('reports.edit_report_template', report_id='sample_report', role='admin') }}#excel-import">Importar Excel</a>
+        </div>
       </header>
       <section class="report-grid" aria-label="Catálogo de reportes">
         {% for report in reports %}

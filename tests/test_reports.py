@@ -174,6 +174,26 @@ def test_editor_does_not_save_template_with_syntax_errors(editable_report):
     assert template_path.read_text(encoding="utf-8") == "<h1>Original</h1>"
 
 
+def test_editor_removes_temporary_file_when_replace_fails(
+    editable_report, monkeypatch
+):
+    app, template_path = editable_report
+
+    def fail_replace(source, destination):
+        raise OSError("No se pudo reemplazar la plantilla")
+
+    monkeypatch.setattr("app.routes.os.replace", fail_replace)
+
+    with app.test_client() as client, pytest.raises(OSError):
+        client.put(
+            "/api/reports/editable/template",
+            json={"template": "<h1>Modificada</h1>", "role": "admin"},
+        )
+
+    assert template_path.read_text(encoding="utf-8") == "<h1>Original</h1>"
+    assert list(template_path.parent.glob(".editable.html.*")) == []
+
+
 @pytest.mark.parametrize(
     ("payload", "status"),
     [
@@ -204,6 +224,20 @@ def test_editor_rejects_templates_over_the_size_limit():
         )
 
     assert response.status_code == 413
+    assert response.is_json
+    assert "error" in response.json
+
+
+def test_editor_api_returns_json_for_unknown_report():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/does-not-exist/preview",
+            json={"template": "<h1>x</h1>"},
+        )
+
+    assert response.status_code == 404
     assert response.is_json
     assert "error" in response.json
 

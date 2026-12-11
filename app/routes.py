@@ -12,6 +12,7 @@ from flask import (
     render_template,
     request,
 )
+from werkzeug.exceptions import HTTPException
 
 from .permissions import DEFAULT_ROLE, ROLE_LABELS, UserContext
 from .services.pdf_service import PdfGenerationError, html_to_pdf
@@ -23,6 +24,13 @@ from .services.report_renderer import (
 
 
 reports_bp = Blueprint("reports", __name__)
+
+
+@reports_bp.errorhandler(HTTPException)
+def handle_http_error(error):
+    if request.path.startswith("/api/"):
+        return jsonify(error=error.description), error.code
+    return error
 
 
 def selected_role(payload=None):
@@ -79,8 +87,14 @@ def editable_template_path(report):
     return template_path
 
 
-def template_source_from_request(payload=None):
-    payload = payload or request.get_json(silent=True) or {}
+def json_payload():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        abort(400, description="El cuerpo debe ser un objeto JSON.")
+    return payload
+
+
+def template_source_from_request(payload):
     source = payload.get("template")
     if not isinstance(source, str) or not source.strip():
         abort(400, description="La plantilla no puede estar vacía.")
@@ -161,7 +175,7 @@ def edit_report_template(report_id):
 @reports_bp.post("/api/reports/<report_id>/preview")
 def preview_template_source(report_id):
     report = load_report(report_id)
-    payload = request.get_json(silent=True) or {}
+    payload = json_payload()
     source = template_source_from_request(payload)
     current_role = selected_role(payload)
     try:
@@ -175,7 +189,7 @@ def preview_template_source(report_id):
 def save_report_template(report_id):
     report = load_report(report_id)
     template_path = editable_template_path(report)
-    payload = request.get_json(silent=True) or {}
+    payload = json_payload()
     source = template_source_from_request(payload)
     current_role = selected_role(payload)
     if current_role != "admin":
@@ -196,6 +210,10 @@ def save_report_template(report_id):
         temporary_file.write(source)
         temporary_path = temporary_file.name
 
-    os.replace(temporary_path, template_path)
+    try:
+        os.replace(temporary_path, template_path)
+    finally:
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
     return jsonify(message="Plantilla guardada correctamente.")
 

@@ -7,6 +7,28 @@ import pytest
 from app import create_app
 
 
+@pytest.fixture
+def editable_report(tmp_path):
+    template_dir = tmp_path / "templates"
+    report_dir = tmp_path / "data"
+    template_path = template_dir / "reports" / "editable.html"
+    template_path.parent.mkdir(parents=True)
+    report_dir.mkdir()
+    template_path.write_text("<h1>Original</h1>", encoding="utf-8")
+    (report_dir / "editable.json").write_text(
+        '{"template":"reports/editable.html","title":"Editable"}',
+        encoding="utf-8",
+    )
+    app = create_app(
+        {
+            "TESTING": True,
+            "REPORT_DATA_DIR": report_dir,
+            "REPORT_TEMPLATE_DIR": template_dir,
+        }
+    )
+    return app, template_path
+
+
 def test_preview_renders_report():
     app = create_app({"TESTING": True})
 
@@ -53,6 +75,34 @@ def test_editor_loads_registered_template():
     assert "base.html" in response.text
 
 
+@pytest.mark.parametrize(
+    ("role", "save_disabled"),
+    [("admin", False), ("analyst", True), ("consulta", True)],
+)
+def test_editor_actions_respect_selected_role(role, save_disabled):
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get(f"/editor/sample_report?role={role}")
+
+    assert response.status_code == 200
+    assert f'/reports/sample_report?role={role}' in response.text
+    save_button = re.search(r'<button id="save-button"[^>]*>', response.text).group()
+    assert (" disabled" in save_button) is save_disabled
+
+
+def test_editor_preview_is_rendered_in_a_sandboxed_frame():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get("/editor/sample_report")
+
+    preview_frame = re.search(
+        r'<iframe id="report-preview"[^>]*>', response.text
+    ).group()
+    assert " sandbox" in preview_frame
+
+
 def test_live_preview_renders_edited_source():
     app = create_app({"TESTING": True})
     source = "<h1>{{ report.title }}</h1><p>{{ report.summary.profit|currency(report.currency) }}</p>"
@@ -81,24 +131,8 @@ def test_live_preview_reports_jinja_syntax_error():
     assert "error" in response.json
 
 
-def test_editor_saves_valid_template_atomically(tmp_path):
-    template_dir = tmp_path / "templates"
-    report_dir = tmp_path / "data"
-    template_path = template_dir / "reports" / "editable.html"
-    template_path.parent.mkdir(parents=True)
-    report_dir.mkdir()
-    template_path.write_text("<h1>Original</h1>", encoding="utf-8")
-    (report_dir / "editable.json").write_text(
-        '{"template":"reports/editable.html","title":"Editable"}',
-        encoding="utf-8",
-    )
-    app = create_app(
-        {
-            "TESTING": True,
-            "REPORT_DATA_DIR": report_dir,
-            "REPORT_TEMPLATE_DIR": template_dir,
-        }
-    )
+def test_editor_saves_valid_template_atomically(editable_report):
+    app, template_path = editable_report
     updated_source = "<h1>{{ report.title }}</h1>"
 
     with app.test_client() as client:
@@ -109,6 +143,103 @@ def test_editor_saves_valid_template_atomically(tmp_path):
 
     assert response.status_code == 200
     assert template_path.read_text(encoding="utf-8") == updated_source
+
+
+@pytest.mark.parametrize("role", ["analyst", "consulta"])
+def test_editor_does_not_save_for_unauthorized_roles(editable_report, role):
+    app, template_path = editable_report
+
+    with app.test_client() as client:
+        response = client.put(
+            "/api/reports/editable/template",
+            json={"template": "<h1>Modificada</h1>", "role": role},
+        )
+
+    assert response.status_code == 403
+    assert response.json["error"] == "Solo el administrador puede guardar plantillas."
+    assert template_path.read_text(encoding="utf-8") == "<h1>Original</h1>"
+
+
+def test_editor_does_not_save_template_with_syntax_errors(editable_report):
+    app, template_path = editable_report
+
+    with app.test_client() as client:
+        response = client.put(
+            "/api/reports/editable/template",
+            json={"template": "{% if report %}", "role": "admin"},
+        )
+
+    assert response.status_code == 422
+    assert "error" in response.json
+    assert template_path.read_text(encoding="utf-8") == "<h1>Original</h1>"
+
+
+def test_editor_removes_temporary_file_when_replace_fails(
+    editable_report, monkeypatch
+):
+    app, template_path = editable_report
+
+    def fail_replace(source, destination):
+        raise OSError("No se pudo reemplazar la plantilla")
+
+    monkeypatch.setattr("app.routes.os.replace", fail_replace)
+
+    with app.test_client() as client, pytest.raises(OSError):
+        client.put(
+            "/api/reports/editable/template",
+            json={"template": "<h1>Modificada</h1>", "role": "admin"},
+        )
+
+    assert template_path.read_text(encoding="utf-8") == "<h1>Original</h1>"
+    assert list(template_path.parent.glob(".editable.html.*")) == []
+
+
+@pytest.mark.parametrize(
+    ("payload", "status"),
+    [
+        (None, 400),
+        ([], 400),
+        ({"template": ""}, 400),
+        ({"template": "<h1>x</h1>", "role": "unknown"}, 400),
+    ],
+)
+def test_editor_api_validation_errors_are_json(payload, status):
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.post("/api/reports/sample_report/preview", json=payload)
+
+    assert response.status_code == status
+    assert response.is_json
+    assert "error" in response.json
+
+
+def test_editor_rejects_templates_over_the_size_limit():
+    app = create_app({"TESTING": True, "MAX_TEMPLATE_SIZE": 10})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/sample_report/preview",
+            json={"template": "x" * 11},
+        )
+
+    assert response.status_code == 413
+    assert response.is_json
+    assert "error" in response.json
+
+
+def test_editor_api_returns_json_for_unknown_report():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/does-not-exist/preview",
+            json={"template": "<h1>x</h1>"},
+        )
+
+    assert response.status_code == 404
+    assert response.is_json
+    assert "error" in response.json
 
 
 @pytest.mark.parametrize(

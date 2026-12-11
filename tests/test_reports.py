@@ -75,6 +75,34 @@ def test_editor_loads_registered_template():
     assert "base.html" in response.text
 
 
+@pytest.mark.parametrize(
+    ("role", "save_disabled"),
+    [("admin", False), ("analyst", True), ("consulta", True)],
+)
+def test_editor_actions_respect_selected_role(role, save_disabled):
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get(f"/editor/sample_report?role={role}")
+
+    assert response.status_code == 200
+    assert f'/reports/sample_report?role={role}' in response.text
+    save_button = re.search(r'<button id="save-button"[^>]*>', response.text).group()
+    assert (" disabled" in save_button) is save_disabled
+
+
+def test_editor_preview_is_rendered_in_a_sandboxed_frame():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.get("/editor/sample_report")
+
+    preview_frame = re.search(
+        r'<iframe id="report-preview"[^>]*>', response.text
+    ).group()
+    assert " sandbox" in preview_frame
+
+
 def test_live_preview_renders_edited_source():
     app = create_app({"TESTING": True})
     source = "<h1>{{ report.title }}</h1><p>{{ report.summary.profit|currency(report.currency) }}</p>"

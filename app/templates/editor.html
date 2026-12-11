@@ -21,8 +21,8 @@
             {% endfor %}
           </select>
         </label>
-        <a href="{{ url_for('reports.preview_report', report_id=report_id) }}">Ver reporte</a>
-        <button id="save-button" type="button">Guardar cambios</button>
+        <a id="report-link" href="{{ url_for('reports.preview_report', report_id=report_id, role=current_role) }}">Ver reporte</a>
+        <button id="save-button" type="button"{% if current_role != "admin" %} disabled{% endif %}>Guardar cambios</button>
       </div>
     </header>
 
@@ -33,7 +33,7 @@
             <span>Plantilla Jinja2</span>
             <h2 id="code-title">{{ report.template }}</h2>
           </div>
-          <span id="editor-status" class="status">Lista</span>
+          <span id="editor-status" class="status" aria-live="polite">Lista</span>
         </div>
         <textarea id="template-editor" spellcheck="false" aria-label="Código de la plantilla">{{ template_source }}</textarea>
       </section>
@@ -44,10 +44,10 @@
             <span>Dataset de muestra</span>
             <h2 id="preview-title">Vista previa en tiempo real</h2>
           </div>
-          <span id="preview-status" class="status status--success">Actualizada</span>
+          <span id="preview-status" class="status status--success" aria-live="polite">Actualizada</span>
         </div>
-        <div id="preview-error" class="preview-error" hidden></div>
-        <iframe id="report-preview" title="Vista previa del reporte"></iframe>
+        <div id="preview-error" class="preview-error" role="alert" hidden></div>
+        <iframe id="report-preview" title="Vista previa del reporte" sandbox></iframe>
       </section>
     </main>
 

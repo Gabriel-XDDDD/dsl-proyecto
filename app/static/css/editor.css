@@ -85,6 +85,21 @@ h2 {
   cursor: pointer;
 }
 
+.editor-actions button:disabled {
+  border-color: #49617f;
+  color: #9aa9bd;
+  background: #26354a;
+  cursor: not-allowed;
+}
+
+.editor-actions a:focus-visible,
+.editor-actions button:focus-visible,
+.role-picker select:focus-visible,
+#template-editor:focus-visible {
+  outline: 3px solid #8eacf8;
+  outline-offset: 2px;
+}
+
 .editor-actions button {
   border-color: #3568eb;
   background: #3568eb;
@@ -169,5 +184,26 @@ h2 {
   .editor-panel,
   .preview-panel {
     min-height: 70vh;
+  }
+}
+
+@media (max-width: 640px) {
+  .editor-header,
+  .editor-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .editor-actions {
+    width: 100%;
+  }
+
+  .editor-actions a,
+  .editor-actions button {
+    text-align: center;
+  }
+
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

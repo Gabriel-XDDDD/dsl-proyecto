@@ -136,3 +136,57 @@ with app.test_request_context():
 ```
 
 Errores posibles: `ReportDataError`, `ReportRenderError` y `PdfGenerationError`. Cuando exista inicio de sesión, `UserContext` debe construirse a partir de la sesión y no de la petición.
+
+## Scheduler y reintentos
+
+Genera el PDF de un reporte y lo envía por correo de forma diaria, semanal o mensual. Se ejecuta como un proceso aparte de la web.
+
+```bash
+python scheduler.py list                  # programaciones configuradas
+python scheduler.py run ventas-semanal    # ejecutar una ahora
+python scheduler.py history               # intentos y fallos registrados
+python scheduler.py start                 # dejar el scheduler activo (hora de Lima)
+```
+
+En Windows usa `.venv\Scripts\python.exe` en lugar de `python`.
+
+### Configuración (`config/schedules.json`)
+
+| Campo | Valor |
+|---|---|
+| `id`, `report_id` | Nombre de la programación y archivo de `data/` sin `.json` |
+| `frequency` | `daily`, `weekly` o `monthly` |
+| `time` | `HH:MM` en hora de Lima |
+| `day_of_week` | Solo semanal: `mon` a `sun` |
+| `day_of_month` | Solo mensual: 1 a 28, o `last` |
+| `recipients` | Lista de correos |
+| `role` | `admin`, `analyst` o `consulta` (por defecto). Limita el contenido del PDF |
+| `max_attempts` | 1 a 10 (por defecto 3, incluye el primer intento) |
+| `retry_delay_seconds` | Espera base (por defecto 60); se duplica en cada reintento |
+| `enabled` | `false` para desactivarla |
+
+Los cambios se aplican al reiniciar el scheduler.
+
+### Envío
+
+Por defecto (`DELIVERY_MODE=outbox`) **no se envía nada**: cada correo se guarda como `.eml`, con el PDF adjunto, en `generated_reports/outbox/`. Para enviar de verdad, define estas variables de entorno y cambia los destinatarios de ejemplo:
+
+`DELIVERY_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`.
+
+No guardes contraseñas en el repositorio.
+
+### Reintentos y registro
+
+Cada intento queda en `generated_reports/history.jsonl` con estado `sent`, `retrying` o `failed`. Los errores temporales se reintentan; los errores de datos, plantilla, autenticación o destinatario rechazado fallan de inmediato.
+
+### Demostración
+
+```bash
+python scheduler.py run ventas-semanal --simulate-failures 2 --retry-delay 2
+python scheduler.py history
+python scheduler.py start --demo-seconds 20   # ejecuta todo cada 20 s
+```
+
+### Limitaciones
+
+El scheduler debe permanecer encendido: las ejecuciones que correspondían mientras estaba apagado no se recuperan.

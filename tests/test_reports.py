@@ -1,6 +1,8 @@
 from io import BytesIO
+import json
 import re
 
+from openpyxl import Workbook
 from pypdf import PdfReader
 import pytest
 
@@ -69,10 +71,108 @@ def test_editor_loads_registered_template():
         response = client.get("/editor/sample_report")
 
     assert response.status_code == 200
-    assert "Editor de plantilla" in response.text
+    assert "Diseñador de reportes" in response.text
+    assert "Editor visual" in response.text
+    assert "Código Jinja2" in response.text
+    assert "Importar datos de Excel" in response.text
     assert "Vista previa en tiempo real" in response.text
     assert "{% extends" in response.text
     assert "base.html" in response.text
+
+
+def test_visual_preview_accepts_unsaved_common_data():
+    app = create_app({"TESTING": True})
+    source = "<h1>{{ report.title }}</h1><p>{{ report.company.name }}</p>"
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/sample_report/preview",
+            json={
+                "template": source,
+                "role": "admin",
+                "data": {"title": "Borrador visual", "company": {"name": "UNI", "area": "DSL"}},
+            },
+        )
+
+    assert response.status_code == 200
+    assert "Borrador visual" in response.json["html"]
+    assert "UNI" in response.json["html"]
+
+
+def test_visual_data_is_saved_as_json(editable_report):
+    app, template_path = editable_report
+    report_path = template_path.parents[2] / "data" / "editable.json"
+    payload = {
+        "role": "admin",
+        "data": {
+            "title": "Reporte editado visualmente",
+            "category": "Operaciones",
+            "description": "Actualizado desde el formulario.",
+            "currency": "PEN",
+            "company": {"name": "UNI", "area": "Ingeniería"},
+            "period": {"start": "2026-12-01", "end": "2026-12-31"},
+        },
+    }
+
+    with app.test_client() as client:
+        response = client.put("/api/reports/editable/data", json=payload)
+
+    saved = json.loads(report_path.read_text(encoding="utf-8"))
+    assert response.status_code == 200
+    assert saved["title"] == "Reporte editado visualmente"
+    assert saved["company"] == {"name": "UNI", "area": "Ingeniería"}
+
+
+def test_excel_import_creates_persistent_tabular_report(tmp_path):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Producto", "Ventas", "Fecha"])
+    sheet.append(["Laptop", 3500, "2026-12-01"])
+    sheet.append(["Monitor", 1200, "2026-12-02"])
+    excel_file = BytesIO()
+    workbook.save(excel_file)
+    excel_file.seek(0)
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    app = create_app({"TESTING": True, "REPORT_DATA_DIR": data_dir})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/import-excel",
+            data={
+                "file": (excel_file, "ventas.xlsx"),
+                "title": "Ventas importadas",
+                "role": "admin",
+            },
+            content_type="multipart/form-data",
+        )
+        report_id = response.json["report_id"]
+        rendered = client.get(f"/reports/{report_id}?role=admin")
+        pdf = client.get(f"/reports/{report_id}.pdf?role=admin")
+
+    saved = json.loads((data_dir / f"{report_id}.json").read_text(encoding="utf-8"))
+    assert response.status_code == 201
+    assert saved["template"] == "reports/tabular_report.html"
+    assert saved["title"] == "Ventas importadas"
+    assert len(saved["rows"]) == 2
+    assert "Laptop" in rendered.text
+    assert "3500" in rendered.text
+    assert pdf.status_code == 200
+    assert pdf.data.startswith(b"%PDF")
+
+
+def test_excel_import_rejects_non_excel_file():
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/import-excel",
+            data={"file": (BytesIO(b"not excel"), "datos.csv"), "role": "admin"},
+            content_type="multipart/form-data",
+        )
+
+    assert response.status_code == 415
+    assert "formato" in response.json["error"]
 
 
 @pytest.mark.parametrize(

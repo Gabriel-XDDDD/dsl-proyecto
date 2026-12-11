@@ -85,10 +85,18 @@ Los datos no permitidos se eliminan en el backend antes de renderizar. `executiv
 
 ### Editor de plantillas
 
-El editor está disponible en `/editor/<reporte>?role=<rol>`. Renderiza la
-plantilla con los datos JSON del reporte después de cada cambio y muestra los
-errores de Jinja2 sin reemplazar la última vista previa válida. También admite
-tabulación dentro del código y guardado con `Ctrl+S` o `Cmd+S`.
+El diseñador está disponible en `/editor/<reporte>?role=<rol>` y abre por
+defecto un **editor visual**. Permite cambiar título, categoría, moneda,
+descripción, empresa y periodo mediante controles de formulario; la vista
+previa se actualiza sin recargar. La pestaña **Código Jinja2** conserva el
+editor del DSL como modo avanzado y muestra los errores sin reemplazar la
+última vista previa válida. También admite tabulación y guardado con `Ctrl+S`
+o `Cmd+S`.
+
+El panel visual admite archivos `.xlsx` y `.xlsm` de hasta 5 MB. La primera
+fila se interpreta como encabezado y se importan hasta 1,000 registros y 30
+columnas de la primera hoja. El sistema crea un reporte tabular, guarda sus
+datos como JSON en `data/` y lo incorpora automáticamente al catálogo.
 
 Solo el rol `admin` puede guardar. Antes de reemplazar el archivo, el servidor
 comprueba que la plantilla no esté vacía, no supere 200 KB y pueda renderizarse.
@@ -103,10 +111,11 @@ aplicación.
 Para comprobar el flujo completo:
 
 1. Iniciar la aplicación y abrir `/editor/sample_report?role=admin`.
-2. Modificar el título de una sección y verificar la actualización automática.
-3. Dejar un bloque Jinja2 sin cerrar y comprobar que se muestre el error.
-4. Corregir la sintaxis, guardar y recargar el editor para confirmar la persistencia.
-5. Cambiar a `analyst` o `consulta` y comprobar que el guardado quede deshabilitado.
+2. Cambiar el título desde el formulario visual y verificar la actualización automática.
+3. Abrir **Código Jinja2**, dejar un bloque sin cerrar y comprobar que se muestre el error.
+4. Corregir la sintaxis, guardar y recargar para confirmar la persistencia.
+5. Importar un Excel y comprobar que el nuevo reporte aparezca en el catálogo.
+6. Cambiar a `analyst` o `consulta` y comprobar que el guardado quede deshabilitado.
 
 ### Formato de los datos
 

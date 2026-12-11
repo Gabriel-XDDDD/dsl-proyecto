@@ -1,0 +1,32 @@
+{
+  "schedules": [
+    {
+      "id": "operaciones-diario",
+      "report_id": "operations_report",
+      "frequency": "daily",
+      "time": "08:00",
+      "role": "analyst",
+      "recipients": ["operaciones@example.com"]
+    },
+    {
+      "id": "ventas-semanal",
+      "report_id": "sales_report",
+      "frequency": "weekly",
+      "day_of_week": "mon",
+      "time": "08:30",
+      "role": "analyst",
+      "recipients": ["ventas@example.com"]
+    },
+    {
+      "id": "finanzas-mensual",
+      "report_id": "sample_report",
+      "frequency": "monthly",
+      "day_of_month": 1,
+      "time": "09:00",
+      "role": "admin",
+      "recipients": ["gerencia@example.com"],
+      "max_attempts": 4,
+      "retry_delay_seconds": 120
+    }
+  ]
+}

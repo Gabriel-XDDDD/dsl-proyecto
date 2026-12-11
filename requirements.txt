@@ -1,5 +1,6 @@
 Flask==3.1.2
 WeasyPrint==68.0
 pytest==9.0.2
+pytest-cov==7.1.0
 pypdf==7.3.1
 

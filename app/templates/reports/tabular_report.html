@@ -6,7 +6,7 @@
     <section class="summary-grid" aria-label="Resumen del archivo" data-section="indicators">
       {{ summary_card("Registros", report.rows|length|number_abbrev) }}
       {{ summary_card("Columnas", report.columns|length|number_abbrev) }}
-      {{ summary_card("Fuente", "Excel") }}
+      {{ summary_card("Fuente", report.source_format|default("Archivo")) }}
     </section>
   {% endcall %}
 {% endblock %}

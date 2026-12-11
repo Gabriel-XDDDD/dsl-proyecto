@@ -1,9 +1,11 @@
+import csv
 import json
 import os
 import re
 import tempfile
 import unicodedata
 from datetime import date, datetime
+from io import StringIO
 from pathlib import Path
 from uuid import uuid4
 
@@ -32,6 +34,12 @@ reports_bp = Blueprint("reports", __name__)
 
 REPORT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 EDITABLE_FIELDS = {"title", "category", "description", "currency", "company", "period"}
+IMPORT_FORMATS = {
+    ".xlsx": "Excel",
+    ".xlsm": "Excel",
+    ".csv": "CSV",
+    ".json": "JSON",
+}
 
 
 @reports_bp.errorhandler(HTTPException)
@@ -155,11 +163,13 @@ def merge_visual_data(report, changes):
     return updated
 
 
-def excel_value(value):
+def imported_value(value):
     if isinstance(value, (datetime, date)):
         return value.isoformat()
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False)
     return str(value)
 
 
@@ -167,6 +177,196 @@ def slugify(value):
     normalized = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-z0-9]+", "-", normalized.lower()).strip("-")
     return slug[:48] or "reporte"
+
+
+def upload_filename(upload):
+    """Return only the user-visible basename, including Windows uploads."""
+    return upload.filename.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def validate_upload(upload, allowed_extensions=None):
+    if upload is None or not upload.filename:
+        abort(400, description="Selecciona un archivo de datos.")
+    filename = upload_filename(upload)
+    extension = Path(filename).suffix.lower()
+    allowed = allowed_extensions or set(IMPORT_FORMATS)
+    if extension not in allowed:
+        formats = ", ".join(sorted(allowed))
+        abort(415, description=f"El archivo debe tener formato {formats}.")
+    if request.content_length and request.content_length > current_app.config["MAX_UPLOAD_SIZE"]:
+        abort(413, description="El archivo supera el límite de 5 MB.")
+    return filename, extension
+
+
+def tabular_data_from_rows(raw_rows):
+    rows = [list(row) for row in raw_rows]
+    if not rows:
+        abort(422, description="El archivo no contiene datos.")
+
+    header_values = rows[0]
+    while header_values and header_values[-1] in (None, ""):
+        header_values.pop()
+    if not header_values or not any(value not in (None, "") for value in header_values):
+        abort(422, description="La primera fila debe contener encabezados.")
+
+    max_columns = current_app.config["MAX_IMPORT_COLUMNS"]
+    if len(header_values) > max_columns:
+        abort(422, description=f"El archivo supera el límite de {max_columns} columnas.")
+
+    columns = [
+        {
+            "key": f"column_{index}",
+            "label": str(value).strip() if value not in (None, "") else f"Columna {index}",
+        }
+        for index, value in enumerate(header_values, start=1)
+    ]
+    imported_rows = []
+    for raw_row in rows[1:]:
+        values = list(raw_row[: len(columns)])
+        if not any(value not in (None, "") for value in values):
+            continue
+        imported_rows.append(
+            {
+                column["key"]: imported_value(value)
+                for column, value in zip(columns, values)
+            }
+        )
+
+    max_rows = current_app.config["MAX_IMPORT_ROWS"]
+    if len(imported_rows) > max_rows:
+        abort(422, description=f"El archivo supera el límite de {max_rows} registros.")
+    return columns, imported_rows
+
+
+def tabular_data_from_records(records):
+    if not isinstance(records, list) or not records:
+        abort(422, description="El JSON debe contener una lista no vacía de registros.")
+    if not all(isinstance(record, dict) for record in records):
+        abort(422, description="Cada registro del JSON debe ser un objeto.")
+
+    max_rows = current_app.config["MAX_IMPORT_ROWS"]
+    if len(records) > max_rows:
+        abort(422, description=f"El archivo supera el límite de {max_rows} registros.")
+
+    field_names = []
+    for record in records:
+        for name in record:
+            if name not in field_names:
+                field_names.append(name)
+    max_columns = current_app.config["MAX_IMPORT_COLUMNS"]
+    if not field_names:
+        abort(422, description="Los registros JSON no contienen campos.")
+    if len(field_names) > max_columns:
+        abort(422, description=f"El archivo supera el límite de {max_columns} columnas.")
+
+    columns = [
+        {"key": f"column_{index}", "label": str(name)}
+        for index, name in enumerate(field_names, start=1)
+    ]
+    imported_rows = [
+        {
+            column["key"]: imported_value(record.get(name))
+            for column, name in zip(columns, field_names)
+        }
+        for record in records
+    ]
+    return columns, imported_rows
+
+
+def read_excel_table(upload):
+    try:
+        workbook = load_workbook(upload.stream, read_only=True, data_only=True)
+        sheet = workbook.active
+        raw_rows = list(
+            sheet.iter_rows(
+                max_row=current_app.config["MAX_IMPORT_ROWS"] + 2,
+                max_col=current_app.config["MAX_IMPORT_COLUMNS"] + 1,
+                values_only=True,
+            )
+        )
+    except Exception:
+        abort(422, description="No se pudo leer el archivo Excel.")
+    finally:
+        try:
+            workbook.close()
+        except UnboundLocalError:
+            pass
+    return tabular_data_from_rows(raw_rows)
+
+
+def read_csv_table(upload):
+    try:
+        content = upload.stream.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        abort(422, description="El CSV debe utilizar codificación UTF-8.")
+    if not content.strip():
+        abort(422, description="El archivo CSV está vacío.")
+    try:
+        dialect = csv.Sniffer().sniff(content[:4096], delimiters=",;\t|")
+    except csv.Error:
+        dialect = csv.excel
+    try:
+        raw_rows = list(csv.reader(StringIO(content), dialect))
+    except csv.Error:
+        abort(422, description="No se pudo leer el archivo CSV.")
+    return tabular_data_from_rows(raw_rows)
+
+
+def read_json_import(upload):
+    try:
+        payload = json.loads(upload.stream.read().decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        abort(422, description="El archivo no contiene un JSON válido.")
+
+    if isinstance(payload, list):
+        return "table", tabular_data_from_records(payload)
+    if not isinstance(payload, dict):
+        abort(422, description="El JSON debe ser un objeto o una lista de objetos.")
+    if "template" in payload:
+        return "report", payload
+    if "rows" in payload:
+        return "table", tabular_data_from_records(payload["rows"])
+    return "table", tabular_data_from_records([payload])
+
+
+def build_tabular_report(filename, format_name, title, columns, rows):
+    today = date.today().isoformat()
+    return {
+        "template": "reports/tabular_report.html",
+        "title": title,
+        "category": f"{format_name} importado",
+        "description": f"Datos importados desde {filename}.",
+        "currency": "PEN",
+        "company": {"name": "Andes Operaciones", "area": "Análisis de datos"},
+        "period": {"start": today, "end": today, "type": "imported"},
+        "executive_summary": f"El archivo contiene {len(rows)} registros y {len(columns)} columnas.",
+        "source_format": format_name,
+        "columns": columns,
+        "rows": rows,
+        "signature": {"name": "Análisis de datos", "position": "Responsable del reporte"},
+    }
+
+
+def normalize_complete_report(report, filename):
+    normalized = dict(report)
+    source_name = Path(filename).stem
+    normalized.setdefault("title", source_name[:180] or "Reporte importado")
+    normalized.setdefault("category", "JSON importado")
+    normalized.setdefault("description", f"Reporte importado desde {filename}.")
+    normalized.setdefault("currency", "PEN")
+    normalized.setdefault("company", {"name": "Empresa", "area": "Análisis de datos"})
+    today = date.today().isoformat()
+    normalized.setdefault("period", {"start": today, "end": today, "type": "imported"})
+    normalized.setdefault(
+        "signature",
+        {"name": "Análisis de datos", "position": "Responsable del reporte"},
+    )
+    clean_text(normalized["title"], "Título")
+    if not isinstance(normalized.get("company"), dict) or not isinstance(
+        normalized.get("period"), dict
+    ):
+        abort(422, description="El JSON del reporte contiene una estructura inválida.")
+    return normalized
 
 
 def render_report(report_id):
@@ -339,81 +539,59 @@ def save_report_data(report_id):
     return jsonify(message="Datos del reporte guardados correctamente.")
 
 
-@reports_bp.post("/api/reports/import-excel")
-def import_excel_report():
+def import_report(allowed_extensions=None):
     current_role = selected_role(request.form)
     if current_role != "admin":
         return jsonify(error="Solo el administrador puede importar datos."), 403
 
     upload = request.files.get("file")
-    if upload is None or not upload.filename:
-        return jsonify(error="Selecciona un archivo Excel."), 400
-    if Path(upload.filename).suffix.lower() not in {".xlsx", ".xlsm"}:
-        return jsonify(error="El archivo debe tener formato .xlsx o .xlsm."), 415
-    if request.content_length and request.content_length > current_app.config["MAX_UPLOAD_SIZE"]:
-        return jsonify(error="El archivo supera el límite de 5 MB."), 413
+    filename, extension = validate_upload(upload, allowed_extensions)
+    format_name = IMPORT_FORMATS[extension]
+    source_name = Path(filename).stem
+    requested_title = clean_text(
+        request.form.get("title") or source_name[:180] or "Reporte importado", "Título"
+    )
 
-    try:
-        workbook = load_workbook(upload.stream, read_only=True, data_only=True)
-        sheet = workbook.active
-        raw_rows = list(
-            sheet.iter_rows(
-                max_row=current_app.config["MAX_EXCEL_ROWS"] + 1,
-                max_col=current_app.config["MAX_EXCEL_COLUMNS"],
-                values_only=True,
+    if format_name == "Excel":
+        columns, rows = read_excel_table(upload)
+        report = build_tabular_report(
+            filename, format_name, requested_title, columns, rows
+        )
+    elif format_name == "CSV":
+        columns, rows = read_csv_table(upload)
+        report = build_tabular_report(
+            filename, format_name, requested_title, columns, rows
+        )
+    else:
+        import_type, imported = read_json_import(upload)
+        if import_type == "report":
+            report = normalize_complete_report(imported, filename)
+        else:
+            columns, rows = imported
+            report = build_tabular_report(
+                filename, format_name, requested_title, columns, rows
             )
-        )
-    except Exception:
-        return jsonify(error="No se pudo leer el archivo Excel."), 422
-    finally:
-        try:
-            workbook.close()
-        except UnboundLocalError:
-            pass
 
-    if not raw_rows or not any(value is not None for value in raw_rows[0]):
-        return jsonify(error="La primera fila debe contener encabezados."), 422
-
-    header_values = list(raw_rows[0])
-    while header_values and header_values[-1] is None:
-        header_values.pop()
-    columns = [
-        {"key": f"column_{index}", "label": str(value or f"Columna {index}")}
-        for index, value in enumerate(header_values, start=1)
-    ]
-    rows = []
-    for raw_row in raw_rows[1:]:
-        values = list(raw_row[: len(columns)])
-        if not any(value is not None for value in values):
-            continue
-        rows.append(
-            {
-                column["key"]: excel_value(value)
-                for column, value in zip(columns, values)
-            }
-        )
-
-    source_name = Path(upload.filename).stem
-    title = clean_text(request.form.get("title") or source_name, "Título")
-    today = date.today().isoformat()
-    report_id = f"excel-{slugify(source_name)}-{uuid4().hex[:8]}"
-    report = {
-        "template": "reports/tabular_report.html",
-        "title": title,
-        "category": "Excel importado",
-        "description": f"Datos importados desde {upload.filename}.",
-        "currency": "PEN",
-        "company": {"name": "Andes Operaciones", "area": "Análisis de datos"},
-        "period": {"start": today, "end": today, "type": "imported"},
-        "executive_summary": f"El archivo contiene {len(rows)} registros y {len(columns)} columnas.",
-        "columns": columns,
-        "rows": rows,
-        "signature": {"name": "Análisis de datos", "position": "Responsable del reporte"},
-    }
+    report_id = f"{format_name.lower()}-{slugify(source_name)}-{uuid4().hex[:8]}"
+    try:
+        renderer().render(report, UserContext(current_role), report_id=report_id)
+    except (ReportDataError, ReportRenderError) as error:
+        return jsonify(error=f"El archivo no puede generar un reporte: {error}"), 422
     atomic_write_json(report_data_path(report_id), report)
     return jsonify(
-        message="Excel importado y guardado correctamente.",
+        message=f"{format_name} importado y guardado correctamente.",
         report_id=report_id,
         editor_url=f"/editor/{report_id}?role=admin",
     ), 201
+
+
+@reports_bp.post("/api/reports/import-data")
+def import_data_report():
+    return import_report()
+
+
+@reports_bp.post("/api/reports/import-excel")
+def import_excel_report():
+    """Compatibility route retained for clients created before multi-format imports."""
+    return import_report({".xlsx", ".xlsm"})
 

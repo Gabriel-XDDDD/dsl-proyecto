@@ -48,11 +48,11 @@
             </div>
           </form>
 
-          <section id="excel-import" class="import-card">
-            <div class="import-icon">XLSX</div>
-            <div><h3>Importar datos de Excel</h3><p>Crea y guarda un reporte tabular desde la primera hoja del archivo.</p></div>
-            <label class="file-button" for="excel-file">Seleccionar archivo</label>
-            <input id="excel-file" type="file" accept=".xlsx,.xlsm" hidden>
+          <section id="data-import" class="import-card">
+            <div class="import-icon">DATOS</div>
+            <div><h3>Importar archivo de datos</h3><p>Admite Excel, CSV y JSON. Todos los datos se validan y se guardan internamente como JSON.</p></div>
+            <label class="file-button" for="data-file">Seleccionar archivo</label>
+            <input id="data-file" type="file" accept=".xlsx,.xlsm,.csv,.json" hidden>
             <span id="import-status" class="import-status" aria-live="polite"></span>
           </section>
         </div>

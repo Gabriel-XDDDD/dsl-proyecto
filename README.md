@@ -93,10 +93,13 @@ editor del DSL como modo avanzado y muestra los errores sin reemplazar la
 última vista previa válida. También admite tabulación y guardado con `Ctrl+S`
 o `Cmd+S`.
 
-El panel visual admite archivos `.xlsx` y `.xlsm` de hasta 5 MB. La primera
-fila se interpreta como encabezado y se importan hasta 1,000 registros y 30
-columnas de la primera hoja. El sistema crea un reporte tabular, guarda sus
-datos como JSON en `data/` y lo incorpora automáticamente al catálogo.
+El panel visual admite archivos `.xlsx`, `.xlsm`, `.csv` y `.json` de hasta
+5 MB, con un máximo de 1,000 registros y 30 columnas. En Excel se procesa la
+primera hoja; en Excel y CSV la primera fila se interpreta como encabezado.
+Un JSON puede ser una lista de objetos, un objeto con una propiedad `rows`, o
+un reporte completo que indique su plantilla. Excel, CSV y los JSON tabulares
+se convierten al formato común del reporte; en todos los casos, el resultado
+se valida, se guarda como JSON en `data/` y se incorpora al catálogo.
 
 Solo el rol `admin` puede guardar. Antes de reemplazar el archivo, el servidor
 comprueba que la plantilla no esté vacía, no supere 200 KB y pueda renderizarse.
@@ -114,7 +117,7 @@ Para comprobar el flujo completo:
 2. Cambiar el título desde el formulario visual y verificar la actualización automática.
 3. Abrir **Código Jinja2**, dejar un bloque sin cerrar y comprobar que se muestre el error.
 4. Corregir la sintaxis, guardar y recargar para confirmar la persistencia.
-5. Importar un Excel y comprobar que el nuevo reporte aparezca en el catálogo.
+5. Importar un Excel, CSV o JSON y comprobar que el nuevo reporte aparezca en el catálogo.
 6. Cambiar a `analyst` o `consulta` y comprobar que el guardado quede deshabilitado.
 
 ### Formato de los datos

@@ -14,8 +14,8 @@ def create_app(test_config=None):
         REPORT_TEMPLATE_DIR=Path(app.root_path) / "templates",
         MAX_TEMPLATE_SIZE=200_000,
         MAX_UPLOAD_SIZE=5_000_000,
-        MAX_EXCEL_ROWS=1_000,
-        MAX_EXCEL_COLUMNS=30,
+        MAX_IMPORT_ROWS=1_000,
+        MAX_IMPORT_COLUMNS=30,
     )
 
     if test_config:

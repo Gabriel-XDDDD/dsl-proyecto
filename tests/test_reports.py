@@ -74,7 +74,8 @@ def test_editor_loads_registered_template():
     assert "Diseñador de reportes" in response.text
     assert "Editor visual" in response.text
     assert "Código Jinja2" in response.text
-    assert "Importar datos de Excel" in response.text
+    assert "Importar archivo de datos" in response.text
+    assert 'accept=".xlsx,.xlsm,.csv,.json"' in response.text
     assert "Vista previa en tiempo real" in response.text
     assert "{% extends" in response.text
     assert "base.html" in response.text
@@ -173,6 +174,120 @@ def test_excel_import_rejects_non_excel_file():
 
     assert response.status_code == 415
     assert "formato" in response.json["error"]
+
+
+def test_csv_import_accepts_semicolon_delimiter_and_persists_json(tmp_path):
+    csv_file = BytesIO(
+        "Producto;Ventas;Región\nLaptop;3500;Lima\nMonitor;1200;Cusco\n".encode()
+    )
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    app = create_app({"TESTING": True, "REPORT_DATA_DIR": data_dir})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/import-data",
+            data={
+                "file": (csv_file, "ventas.csv"),
+                "title": "Ventas desde CSV",
+                "role": "admin",
+            },
+            content_type="multipart/form-data",
+        )
+        report_id = response.json["report_id"]
+        rendered = client.get(f"/reports/{report_id}?role=admin")
+
+    saved = json.loads((data_dir / f"{report_id}.json").read_text(encoding="utf-8"))
+    assert response.status_code == 201
+    assert saved["source_format"] == "CSV"
+    assert saved["title"] == "Ventas desde CSV"
+    assert len(saved["rows"]) == 2
+    assert "Cusco" in rendered.text
+    assert "CSV" in rendered.text
+
+
+def test_json_record_list_is_converted_to_tabular_report(tmp_path):
+    json_file = BytesIO(
+        json.dumps(
+            [
+                {"producto": "Laptop", "ventas": 3500},
+                {"producto": "Monitor", "ventas": 1200, "estado": "Activo"},
+            ]
+        ).encode()
+    )
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    app = create_app({"TESTING": True, "REPORT_DATA_DIR": data_dir})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/import-data",
+            data={"file": (json_file, "ventas.json"), "role": "admin"},
+            content_type="multipart/form-data",
+        )
+
+    report_id = response.json["report_id"]
+    saved = json.loads((data_dir / f"{report_id}.json").read_text(encoding="utf-8"))
+    assert response.status_code == 201
+    assert saved["template"] == "reports/tabular_report.html"
+    assert saved["source_format"] == "JSON"
+    assert [column["label"] for column in saved["columns"]] == [
+        "producto",
+        "ventas",
+        "estado",
+    ]
+    assert saved["rows"][1]["column_3"] == "Activo"
+
+
+def test_complete_json_report_preserves_its_jinja_template(tmp_path):
+    complete_report = {
+        "template": "reports/tabular_report.html",
+        "title": "Reporte JSON completo",
+        "category": "Operaciones",
+        "company": {"name": "UNI", "area": "Sistemas"},
+        "period": {"start": "2026-12-01", "end": "2026-12-31", "type": "monthly"},
+        "columns": [{"key": "total", "label": "Total"}],
+        "rows": [{"total": 42}],
+        "source_format": "JSON",
+    }
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    app = create_app({"TESTING": True, "REPORT_DATA_DIR": data_dir})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/import-data",
+            data={
+                "file": (BytesIO(json.dumps(complete_report).encode()), "completo.json"),
+                "role": "admin",
+            },
+            content_type="multipart/form-data",
+        )
+
+    report_id = response.json["report_id"]
+    saved = json.loads((data_dir / f"{report_id}.json").read_text(encoding="utf-8"))
+    assert response.status_code == 201
+    assert saved["template"] == "reports/tabular_report.html"
+    assert saved["title"] == "Reporte JSON completo"
+    assert saved["rows"] == [{"total": 42}]
+
+
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [("invalido.json", b"{sin cierre"), ("datos.txt", b"dato")],
+)
+def test_data_import_rejects_invalid_or_unsupported_files(filename, content):
+    app = create_app({"TESTING": True})
+
+    with app.test_client() as client:
+        response = client.post(
+            "/api/reports/import-data",
+            data={"file": (BytesIO(content), filename), "role": "admin"},
+            content_type="multipart/form-data",
+        )
+
+    assert response.status_code in {415, 422}
+    assert "error" in response.json
 
 
 @pytest.mark.parametrize(

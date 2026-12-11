@@ -7,7 +7,7 @@ const editorStatus = document.querySelector("#editor-status");
 const saveButton = document.querySelector("#save-button");
 const roleSelector = document.querySelector("#role-selector");
 const reportLink = document.querySelector("#report-link");
-const excelFile = document.querySelector("#excel-file");
+const dataFile = document.querySelector("#data-file");
 const importStatus = document.querySelector("#import-status");
 const reportId = document.body.dataset.reportId;
 
@@ -168,19 +168,19 @@ async function saveChanges() {
 
 saveButton.addEventListener("click", saveChanges);
 
-excelFile.addEventListener("change", async () => {
-  const [file] = excelFile.files;
+dataFile.addEventListener("change", async () => {
+  const [file] = dataFile.files;
   if (!file) return;
   importStatus.className = "import-status";
   importStatus.textContent = `Importando ${file.name}…`;
   const formData = new FormData();
   formData.append("file", file);
   formData.append("role", roleSelector.value);
-  formData.append("title", file.name.replace(/\.(xlsx|xlsm)$/i, ""));
+  formData.append("title", file.name.replace(/\.(xlsx|xlsm|csv|json)$/i, ""));
   try {
-    const response = await fetch("/api/reports/import-excel", { method: "POST", body: formData });
+    const response = await fetch("/api/reports/import-data", { method: "POST", body: formData });
     const result = await responseBody(response);
-    if (!response.ok) throw new Error(result.error || "No se pudo importar el Excel.");
+    if (!response.ok) throw new Error(result.error || "No se pudo importar el archivo.");
     importStatus.classList.add("is-success");
     importStatus.textContent = "Importado. Abriendo el nuevo reporte…";
     window.location.assign(result.editor_url);
@@ -204,6 +204,6 @@ window.addEventListener("beforeunload", (event) => {
 
 if (roleSelector.value !== "admin") {
   visualForm.querySelectorAll("input, textarea, select").forEach((field) => { field.disabled = true; });
-  excelFile.disabled = true;
+  dataFile.disabled = true;
 }
 updateDirtyState();

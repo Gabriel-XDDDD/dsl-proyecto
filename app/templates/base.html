@@ -3,15 +3,19 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Reporte empresarial{% endblock %}</title>
-    {% if not pdf_mode %}
-      <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}">
-    {% endif %}
+    <title>{% block title %}{{ report.title }}{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css') }}" media="print">
   </head>
   <body>
     <main class="report-page">
-      {% block content %}{% endblock %}
+      {% block toolbar %}{% include "partials/toolbar.html" %}{% endblock %}
+      {% block header %}{% include "partials/header.html" %}{% endblock %}
+      {% block executive_summary %}{% include "partials/executive_summary.html" %}{% endblock %}
+      {% block indicators %}{% endblock %}
+      {% block results %}{% endblock %}
+      {% block observations %}{% include "partials/observations.html" %}{% endblock %}
+      {% block footer %}{% include "partials/footer.html" %}{% endblock %}
     </main>
   </body>
 </html>
-

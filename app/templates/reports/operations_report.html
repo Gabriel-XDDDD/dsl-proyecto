@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "macros/report_components.html" import data_table, protected_section, row_count, section_heading, summary_card, text_section %}
+
+{% block indicators %}
+  {% call protected_section(current_role, "indicators") %}
+    <section class="summary-grid" aria-label="Indicadores operativos" data-section="indicators">
+      {{ summary_card("Órdenes completadas", report.summary.completed_orders|number_abbrev, report.summary.completion_delta) }}
+      {{ summary_card("Nivel de servicio", report.summary.service_level|percent_delta(false), report.summary.service_delta) }}
+      {{ summary_card("Incidentes", report.summary.incidents|number_abbrev) }}
+    </section>
+  {% endcall %}
+{% endblock %}
+
+{% block results %}
+  {% call protected_section(current_role, "results") %}
+    <section class="report-section" data-section="results">
+      {{ section_heading("Control de procesos", "Resultados por proceso", row_count(report.processes, "procesos")) }}
+      {% call(process) data_table([("Proceso", ""), ("Volumen", "numeric"), ("Cumplimiento", "numeric"), ("Estado", "")], report.processes) %}
+        <td><strong>{{ process.name }}</strong><small>{{ process.owner }}</small></td>
+        <td class="numeric">{{ process.volume|number_abbrev }}</td>
+        <td class="numeric">{{ process.compliance|percent_delta(false) }}</td>
+        <td>{{ process.status|status_badge }}</td>
+      {% endcall %}
+    </section>
+  {% endcall %}
+{% endblock %}
+
+{% block observations %}
+  {% call protected_section(current_role, "costs") %}
+    {{ text_section("costs", "Información restringida", "Costos del periodo", "Costo total: " ~ report.total_cost|currency(report.currency)) }}
+  {% endcall %}
+  {{ super() }}
+{% endblock %}

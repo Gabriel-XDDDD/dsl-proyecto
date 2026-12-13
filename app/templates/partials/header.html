@@ -1,0 +1,3 @@
+{% from "macros/report_components.html" import corporate_header, report_meta %}
+{{ corporate_header(report.title, report.company) }}
+{{ report_meta(report.period, generated_at) }}
